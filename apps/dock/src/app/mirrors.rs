@@ -22,9 +22,9 @@ use windows::{
         UI::{
             Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent},
             WindowsAndMessaging::{
-                CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, IDC_ARROW,
-                LoadCursorW, MA_NOACTIVATE, RegisterClassW, WM_LBUTTONUP, WM_MBUTTONUP,
-                WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_RBUTTONUP, WNDCLASSW, WS_EX_LAYERED,
+                CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos, IDC_ARROW, KillTimer,
+                LoadCursorW, MA_NOACTIVATE, RegisterClassW, SetTimer, WM_LBUTTONUP, WM_MBUTTONUP,
+                WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_RBUTTONUP, WM_TIMER, WNDCLASSW, WS_EX_LAYERED,
                 WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
                 WS_EX_TRANSPARENT, WS_POPUP,
             },
@@ -36,14 +36,17 @@ use windows::{
 use crate::scene::{Frame, Scene, SceneInput, SlotContent, Theme};
 
 use super::{
-    APPBAR_CALLBACK, App, ENTER_HALO, Entry, FLOAT_MARGIN, HOVER_OMEGA, LABEL_ROOM, LEAVE_HALO,
-    Outside, RANGE_IN_ICONS, REVEAL_STRIP, Role, SHADOW_ROOM, SIDE_LABEL_MAX, Stage, StageKey,
-    WM_MOUSELEAVE, place,
+    APPBAR_CALLBACK, App, ENTER_HALO, Entry, FLOAT_MARGIN, HIDE_DELAY_MS, HOVER_OMEGA, LABEL_ROOM,
+    LEAVE_HALO, Outside, RANGE_IN_ICONS, REVEAL_STRIP, Role, SHADOW_ROOM, SIDE_LABEL_MAX, Stage,
+    StageKey, WM_MOUSELEAVE, place,
     rendering::{dock_origin, indicator_edge_padding},
     window_of, with_app, with_app_then,
 };
 
 const MIRROR_CLASS: windows::core::PCWSTR = w!("MuelleDockMirror");
+/// Muelle-sj: on each mirror's input window, the delay before it hides again
+/// after the pointer leaves it or its edge.
+const MIRROR_HIDE_TIMER: usize = 1;
 
 pub(super) struct DockMirror {
     pub(super) screen: RECT,
@@ -57,6 +60,14 @@ pub(super) struct DockMirror {
     pub(super) cursor: f32,
     pub(super) amount: Spring,
     pub(super) hovered: Option<usize>,
+    /// Muelle-sj: each display's dock hides on its own, as the primary one
+    /// does: 1.0 hidden past its edge, 0.0 shown.
+    pub(super) slide: Spring,
+    /// An app window on this display reaches into this dock.
+    pub(super) smart_hidden: bool,
+    /// Brought out by resting the pointer on its edge; held until the
+    /// hide delay after the pointer leaves.
+    pub(super) revealed: bool,
 }
 
 impl Drop for DockMirror {
@@ -71,7 +82,7 @@ impl Drop for DockMirror {
 }
 
 impl DockMirror {
-    fn create(gfx: &crate::gfx::Gfx, screen: RECT) -> Result<Self> {
+    fn create(gfx: &crate::gfx::Gfx, screen: RECT, slide: Spring) -> Result<Self> {
         let (visual, input) = unsafe {
             let instance = GetModuleHandleW(None)?;
             RegisterClassW(&WNDCLASSW {
@@ -141,7 +152,15 @@ impl DockMirror {
             cursor: 0.0,
             amount: Spring::at(0.0, HOVER_OMEGA),
             hovered: None,
+            slide,
+            smart_hidden: false,
+            revealed: false,
         })
+    }
+
+    /// Whether this dock is hidden or hiding past its edge.
+    fn hidden(&self) -> bool {
+        self.slide.target == 1.0 && !self.hovering
     }
 
     pub(super) fn place_windows(&self) -> Result<()> {
@@ -155,7 +174,15 @@ impl DockMirror {
         } else {
             &stage.rest_zone
         };
-        place(self.input, input_zone, visible)
+        // Hidden, it takes no pointer: the edge watcher brings it back.
+        place(self.input, input_zone, visible && !self.hidden())
+    }
+
+    fn arm_hide_timer(&self) {
+        // SAFETY: A timer on this mirror's own input window.
+        unsafe {
+            SetTimer(Some(self.input), MIRROR_HIDE_TIMER, HIDE_DELAY_MS, None);
+        }
     }
 
     pub(super) fn render(&mut self) -> Result<()> {
@@ -175,14 +202,14 @@ impl DockMirror {
             .flatten()
             .filter(|&i| i < entries_len);
         let lifts = vec![0.0; entries_len];
-        let at_rest = self.amount.value == 0.0;
+        let at_rest = self.amount.value == 0.0 && self.slide.is_settled();
         stage.scene.apply(&Frame {
             state: &state,
             hovered: self.hovered,
             lifts: &lifts,
             drag: None,
             target: None,
-            slide: 0.0,
+            slide: self.slide.value * stage.slide_distance,
             snap: at_rest,
         })
     }
@@ -203,6 +230,15 @@ unsafe extern "system" fn mirror_dock_wndproc(
             app.mirror_middle_click(hwnd)
         }),
         WM_RBUTTONUP => with_app_then("menú dock secundario", |app| app.mirror_right_click(hwnd)),
+        WM_TIMER if w.0 == MIRROR_HIDE_TIMER => {
+            // SAFETY: Our own timer on this live window.
+            unsafe {
+                let _ = KillTimer(Some(hwnd), w.0);
+            }
+            with_app("ocultación dock secundario", |app| {
+                app.mirror_hide_due(hwnd)
+            });
+        }
         _ => return unsafe { DefWindowProcW(hwnd, msg, w, l) },
     }
     LRESULT(0)
@@ -233,7 +269,14 @@ impl App {
                 .dock_mirrors
                 .iter()
                 .any(|mirror| mirror.screen == monitor.screen)
-                && let Ok(mirror) = DockMirror::create(&self.gfx, monitor.screen)
+                && let Ok(mirror) = DockMirror::create(
+                    &self.gfx,
+                    monitor.screen,
+                    Spring::at(
+                        if self.config.auto_hide { 1.0 } else { 0.0 },
+                        self.config.dock_auto_hide_speed.omega(),
+                    ),
+                )
             {
                 self.dock_mirrors.push(mirror);
             }
@@ -248,6 +291,7 @@ impl App {
     }
 
     fn refresh_dock_mirror(&mut self, index: usize, monitor: Monitor) -> Result<()> {
+        self.dock_mirrors[index].slide.omega = self.config.dock_auto_hide_speed.omega();
         let edge = self.position_on(monitor.screen);
         let key = StageKey {
             edge_gap: self.config.dock_edge_gap,
@@ -483,11 +527,78 @@ impl App {
     pub(super) fn step_dock_mirrors(&mut self, dt: f32) {
         for mirror in &mut self.dock_mirrors {
             mirror.amount.step(dt);
+            mirror.slide.step(dt);
         }
     }
 
     pub(super) fn dock_mirrors_animating(&self) -> bool {
-        self.dock_mirrors.iter().any(|m| !m.amount.is_settled())
+        self.dock_mirrors
+            .iter()
+            .any(|m| !m.amount.is_settled() || !m.slide.is_settled())
+    }
+
+    /// Muelle-sj: hides or shows each display's dock for the hiding
+    /// settings and what covers it. One that the pointer is on, or that was
+    /// just brought out from its edge, stays.
+    pub(super) fn hide_idle_mirrors(&mut self) -> Result<()> {
+        let (auto, smart) = (self.config.auto_hide, self.config.smart_hide);
+        let mut changed = false;
+        for mirror in &mut self.dock_mirrors {
+            let away =
+                (auto || (smart && mirror.smart_hidden)) && !mirror.hovering && !mirror.revealed;
+            let target = if away { 1.0 } else { 0.0 };
+            if mirror.slide.target != target {
+                mirror.slide.target = target;
+                mirror.place_windows()?;
+                changed = true;
+            }
+        }
+        if changed {
+            self.last_frame = Instant::now();
+        }
+        Ok(())
+    }
+
+    /// The pointer rested on the edge of `screen`: its own dock comes out,
+    /// instead of the primary dock moving there.
+    pub(super) fn reveal_dock_mirror(&mut self, point: POINT, screen: RECT) -> Result<()> {
+        if !self.config.hides_automatically() {
+            return Ok(());
+        }
+        let Some(mirror) = self.dock_mirrors.iter_mut().find(|m| m.screen == screen) else {
+            return Ok(());
+        };
+        if mirror.fullscreen || system::monitor_at(point).is_none_or(|m| m.screen != screen) {
+            return Ok(());
+        }
+        mirror.revealed = true;
+        if mirror.slide.target != 0.0 {
+            mirror.slide.target = 0.0;
+            mirror.place_windows()?;
+            self.last_frame = Instant::now();
+        }
+        Ok(())
+    }
+
+    /// The pointer left an edge: a dock it brought out hides after the
+    /// delay unless the pointer went onto it.
+    pub(super) fn mirror_edges_left(&self, edge_screen: Option<RECT>) {
+        if !self.config.hides_automatically() {
+            return;
+        }
+        for mirror in &self.dock_mirrors {
+            if mirror.revealed && !mirror.hovering && edge_screen != Some(mirror.screen) {
+                mirror.arm_hide_timer();
+            }
+        }
+    }
+
+    fn mirror_hide_due(&mut self, hwnd: HWND) -> Result<()> {
+        if let Some(mirror) = self.dock_mirrors.iter_mut().find(|m| m.input == hwnd) {
+            mirror.revealed = false;
+        }
+        self.hide_idle_mirrors()?;
+        self.render_dock_mirrors()
     }
 
     pub(super) fn refresh_dock_mirror_backdrops(&self) -> Result<()> {
@@ -566,6 +677,9 @@ impl App {
         }
         mirror.hovering = false;
         mirror.amount.target = 0.0;
+        if self.config.hides_automatically() {
+            mirror.arm_hide_timer();
+        }
         mirror.place_windows()?;
         mirror.render()?;
         self.last_frame = Instant::now();

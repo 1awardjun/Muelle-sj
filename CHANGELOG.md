@@ -14,6 +14,9 @@ copia la sección de la versión que se publica a la release de GitHub.
   (Settings → Dock → *Position on each display*, `dockPositionByDisplay`).
   The edge reveal, Genie animations and reserved work area follow each
   display's edge. Displays without a choice keep the global position.
+- With Docks on every display, automatic and intelligent hiding work on each
+  display's Dock, not only the primary one: each hides for an app window over
+  it on its own display, and comes back from its own edge.
 - Update checks and automatic installs are off in this fork, since they
   would install the original Muelle.
 
@@ -22,6 +25,8 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Cada pantalla puede tener su propio borde del Dock cuando hay Docks en todas
   las pantallas (Ajustes → Dock → *Posición en cada pantalla*,
   `dockPositionByDisplay`). Las pantallas sin elección usan la posición global.
+- Con Docks en todas las pantallas, la ocultación automática e inteligente
+  funciona en el Dock de cada pantalla, no solo en el principal.
 - La búsqueda e instalación de actualizaciones están desactivadas en este fork,
   porque instalarían el Muelle original.
 

@@ -60,6 +60,13 @@ fn app_overlap(display: RECT, dock: RECT, front: Option<RECT>) -> Option<bool> {
     }
 }
 
+/// Muelle-sj: whether the app in front, showing `front`, reaches into a dock
+/// that has a display of its own. An app on another display cannot, so it
+/// leaves this dock shown.
+fn own_display_overlap(dock: RECT, front: Option<RECT>) -> Option<bool> {
+    Some(front.is_some_and(|rect| rects_overlap(dock, rect)))
+}
+
 /// The display the dock was brought to, if it is still connected exactly as
 /// it was. Unplugged, turned off by Windows+P ("PC screen only") or moved in
 /// the arrangement, it is forgotten: the dock goes back to the primary display
@@ -127,6 +134,8 @@ pub(super) fn rects_overlap(a: RECT, b: RECT) -> bool {
 
 impl App {
     pub(super) fn hide_if_unused(&mut self) -> Result<()> {
+        // Muelle-sj: the docks on the other displays decide for themselves.
+        self.hide_idle_mirrors()?;
         // One decision for timer, settings and overlap changes. Automatic
         // hiding wins; intelligent hiding matters only in its absence.
         let hidden = self.config.auto_hide || (self.config.smart_hide && self.smart_hidden);
@@ -298,7 +307,8 @@ impl App {
                 })
                 .collect()
         } else if self.config.hides_automatically() {
-            primary_monitor().map_or_else(Vec::new, |m| vec![m.screen])
+            // Muelle-sj: every display has its own dock to bring out.
+            monitors
         } else {
             Vec::new()
         };
@@ -342,6 +352,10 @@ impl App {
         let (target, wait) = edge_watch::pending();
         let on_dock_edge = matches!(target, Some(EdgeTarget::Dock(screen))
             if self.stage.as_ref().is_some_and(|stage| stage.key.screen == screen));
+        self.mirror_edges_left(match target {
+            Some(EdgeTarget::Dock(screen)) => Some(screen),
+            _ => None,
+        });
         self.arm_edge_timer(wait);
         if !on_dock_edge
             && self.config.hides_automatically()
@@ -383,6 +397,18 @@ impl App {
                 if let Some(bar) = &mut self.menubar {
                     bar.sync_music_meter();
                 }
+            }
+            // Muelle-sj: with a dock on every display, each comes out on its
+            // own display; the primary one does not move there.
+            Reveal::Ready(EdgeTarget::Dock(screen))
+                if self.config.dock_all_displays
+                    && self
+                        .stage
+                        .as_ref()
+                        .is_some_and(|stage| stage.key.screen != screen) =>
+            {
+                self.reveal_dock_mirror(point, screen)?;
+                self.render_dock_mirrors()?;
             }
             Reveal::Ready(EdgeTarget::Dock(screen)) => self.reveal_dock(point, screen)?,
             Reveal::Idle => self.edge_changed()?,
@@ -567,11 +593,20 @@ impl App {
                 });
                 // What shows of it: its invisible resize borders reaching
                 // into the dock must not hide it.
+                let front_rect = tracker::visible_rect(front);
                 let app_overlap = self
                     .windows
                     .iter()
                     .any(|window| window.hwnd == front)
-                    .then(|| app_overlap(stage.key.screen, dock, tracker::visible_rect(front)))
+                    .then(|| {
+                        if self.config.dock_all_displays {
+                            // Muelle-sj: with a dock on every display, an app
+                            // on another display is that display's business.
+                            own_display_overlap(dock, front_rect)
+                        } else {
+                            app_overlap(stage.key.screen, dock, front_rect)
+                        }
+                    })
                     .flatten();
                 smart_covered(
                     app_overlap,
@@ -579,12 +614,51 @@ impl App {
                     self.smart_hidden,
                 )
             });
+        let mirrors_changed = self.update_mirror_smart_hiding();
         if covered != self.smart_hidden {
             self.smart_hidden = covered;
             self.hide_if_unused()?;
             self.render()?;
+        } else if mirrors_changed {
+            self.hide_idle_mirrors()?;
+            self.render_dock_mirrors()?;
         }
         Ok(())
+    }
+
+    /// Muelle-sj: intelligent hiding for the docks on the other displays,
+    /// each judged against the app in front on its own display. Returns
+    /// whether any of them changed.
+    fn update_mirror_smart_hiding(&mut self) -> bool {
+        if self.dock_mirrors.is_empty() {
+            return false;
+        }
+        let judged = !self.config.auto_hide && self.config.smart_hide;
+        let front = tracker::foreground_window();
+        let is_app = self.windows.iter().any(|window| window.hwnd == front);
+        let front_rect = is_app.then(|| tracker::visible_rect(front)).flatten();
+        let desktop = tracker::is_wallpaper(HWND(front as *mut _));
+        let mut changed = false;
+        for mirror in &mut self.dock_mirrors {
+            let covered = judged
+                && mirror.stage.as_ref().is_some_and(|stage| {
+                    let dock = stage.screen_rect(Rect {
+                        x: 0.0,
+                        y: 0.0,
+                        width: stage.layout.width,
+                        height: stage.layout.height,
+                    });
+                    let overlap = is_app
+                        .then(|| own_display_overlap(dock, front_rect))
+                        .flatten();
+                    smart_covered(overlap, desktop, mirror.smart_hidden)
+                });
+            if covered != mirror.smart_hidden {
+                mirror.smart_hidden = covered;
+                changed = true;
+            }
+        }
+        changed
     }
 
     pub(super) fn update_fullscreen(&mut self) -> Result<()> {
@@ -731,6 +805,43 @@ pub(in crate::app) mod tests;
 #[cfg(test)]
 mod display_tests {
     use super::*;
+
+    /// Muelle-sj: a dock on the left of the left display hides for a window
+    /// over it, not for one beside it or on another display.
+    #[test]
+    fn each_display_dock_hides_only_for_its_own_display() {
+        let dock = RECT {
+            left: -1912,
+            top: 300,
+            right: -1840,
+            bottom: 800,
+        };
+        let over = RECT {
+            left: -1920,
+            top: 0,
+            right: 0,
+            bottom: 1040,
+        };
+        let beside = RECT {
+            left: -1700,
+            top: 100,
+            right: -200,
+            bottom: 900,
+        };
+        let elsewhere = RECT {
+            left: 0,
+            top: 0,
+            right: 2048,
+            bottom: 1112,
+        };
+        assert_eq!(own_display_overlap(dock, Some(over)), Some(true));
+        assert_eq!(own_display_overlap(dock, Some(beside)), Some(false));
+        assert_eq!(own_display_overlap(dock, Some(elsewhere)), Some(false));
+        assert_eq!(own_display_overlap(dock, None), Some(false));
+        // Unlike the single dock, which leaves for the display in use.
+        let left_display = over;
+        assert_eq!(app_overlap(left_display, dock, Some(elsewhere)), Some(true));
+    }
 
     #[test]
     fn displays_get_their_own_edge_by_identity_ignoring_case() {

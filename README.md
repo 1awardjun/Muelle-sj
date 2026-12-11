@@ -9,6 +9,9 @@
 > - Settings → Dock → *Show Dock on* → **All displays**, then pick an edge
 >   for each display under **Position on each display**. Displays left on
 >   *Same as above* use the global *Position on screen*.
+> - Automatic and intelligent hiding also work on every display's Dock (in
+>   Muelle only the primary display's Dock hid): each hides for a window over
+>   it on its own display and comes back from its own edge.
 > - Stored as `dockPositionByDisplay` in `%APPDATA%\Muelle\config.json`, keyed
 >   by display identity, so it follows the monitor when the arrangement changes.
 > - Automatic updates are switched off in this fork: Muelle's updater would
