@@ -1,30 +1,43 @@
-> **Muelle-sj** is an unofficial fork of
-> [Muelle](https://github.com/crafter-station/Muelle) by the Muelle
-> contributors (MIT). It adds one thing: **a different dock edge per display**
-> (for example right on one monitor, left on another, bottom on a third),
-> requested upstream in
-> [crafter-station/Muelle#194](https://github.com/crafter-station/Muelle/issues/194).
-> Everything else is the original Muelle; please report other issues there.
+> **한국어** · [English](README.en.md)
 >
-> - Settings → Dock → *Show Dock on* → **All displays**, then pick an edge
->   for each display under **Position on each display**. Displays left on
->   *Same as above* use the global *Position on screen*.
-> - Automatic and intelligent hiding also work on every display's Dock (in
->   Muelle only the primary display's Dock hid): each hides for a window over
->   it on its own display and comes back from its own edge.
-> - Stored as `dockPositionByDisplay` in `%APPDATA%\Muelle\config.json`, keyed
->   by display identity, so it follows the monitor when the arrangement changes.
-> - Automatic updates are switched off in this fork: Muelle's updater would
->   install the original Muelle over it.
+> **Muelle-sj**는 Muelle 기여자들이 만든
+> [Muelle](https://github.com/crafter-station/Muelle)(MIT 라이선스)의
+> 비공식 포크예요. 원본에서 요청된 기능
+> [crafter-station/Muelle#194](https://github.com/crafter-station/Muelle/issues/194)인
+> **디스플레이마다 다른 독 위치**(예: 한 모니터는 오른쪽, 다른 모니터는 왼쪽,
+> 또 다른 모니터는 아래)와, 아래에 적은 여러 모니터 관련 기능을 더했어요.
+> 나머지는 모두 원본 Muelle 그대로예요. 다른 문제는 원본 저장소에 알려주세요.
+> 설치 없이 쓰는 실행 파일은 이 포크의
+> [Releases](https://github.com/1awardjun/Muelle-sj/releases)에서 받을 수 있어요.
+>
+> - 설정 → 독 (Dock) → *독 표시 위치* → **모든 디스플레이**를 고른 다음,
+>   **디스플레이별 위치**에서 디스플레이마다 위치를 고르세요. *위와 같게*로
+>   둔 디스플레이는 공통 설정인 *화면 위치*를 따라요.
+> - 자동 숨김과 스마트 숨김이 모든 디스플레이의 독에서 동작해요(원본
+>   Muelle에서는 주 디스플레이의 독만 숨었어요). 각 독은 자기 디스플레이에서
+>   창이 덮을 때 숨고, 자기 가장자리에 마우스를 대면 다시 나와요.
+> - 상단바(메뉴 막대)를 디스플레이마다 켜고 끌 수 있어요: 설정 → 메뉴 막대 →
+>   **디스플레이별 상단바**(*모든 디스플레이에 표시*가 켜져 있을 때).
+>   `menuBarOffDisplays`에 저장돼요.
+> - **트레이 아이콘 항상 모두 표시**(설정 → 메뉴 막대): 숨겨진 아이콘 메뉴에
+>   들어가던 아이콘까지, 새로 생기는 아이콘도 모두 상단바에 보여줘요. 끄면 이
+>   기능이 꺼냈던 아이콘만 다시 숨겨요. 또 Windows가 알려주는 아이콘 위치와
+>   실제 작업 표시줄 버튼 위치가 어긋나서 상단바에 트레이 아이콘이 하나도
+>   안 보이던 문제(일부 Windows 11 빌드)를 고쳤어요.
+> - 독 위치는 `%APPDATA%\Muelle\config.json`의 `dockPositionByDisplay`에
+>   디스플레이 고유 식별값으로 저장돼서, 모니터 배치가 바뀌어도 그 모니터를
+>   따라가요.
+> - 이 포크에서는 자동 업데이트를 꺼뒀어요. 켜두면 Muelle의 업데이트 기능이
+>   이 포크 위에 원본 Muelle을 설치해 버리기 때문이에요.
 
 <div align="center">
   
 <img width="50%" alt="Frame 1116606779" src="https://github.com/user-attachments/assets/8c715a53-a0df-4780-9dd4-09ce3ccd9043" />
 
-### A lightweight, macOS-inspired dock for Windows 10 and 11
+### Windows 10·11용 가볍고 macOS 느낌의 독
 
-  Muelle replaces the Windows taskbar with a customizable dock and an optional
-  macOS-style menu bar.
+  Muelle는 Windows 작업 표시줄을 원하는 대로 꾸밀 수 있는 독과, 선택해서 쓰는
+  macOS 스타일 메뉴 막대로 바꿔줘요.
 
 </div>
 
@@ -32,134 +45,128 @@
 
 <img width="1000" height="259" alt="ezgif-6345057d171e16ef" src="https://github.com/user-attachments/assets/e5b2ce63-cec1-4d1d-8ef1-a4fa1c668c40" />
 
-| Clawd Pet | Genie Effect on Minimize |
+| Clawd 펫 | 최소화할 때 지니 효과 |
 | :---: | :---: |
-| ![GIF showing mascot the Dock and Menu Bar](https://github.com/user-attachments/assets/580b235e-6141-493a-a333-8f2b96f3acca) | ![GIF showing a window minimizing into the Dock with the Genie effect](https://github.com/user-attachments/assets/878503a8-7286-445d-826b-41c18da013bc) |
-| **Usage preview** | **Usage detail** |
-| ![GIF showing the Dock and Menu Bar automatically hiding and reappearing](https://github.com/user-attachments/assets/60a8f7c0-20fc-429b-977f-d5b4b7d97d88) | ![GIF showing a window minimizing into the Dock with the Genie effect](https://github.com/user-attachments/assets/fbf21cf6-c1c0-4173-9d68-ae883f0d2a45) |
+| ![독과 메뉴 막대의 마스코트 GIF](https://github.com/user-attachments/assets/580b235e-6141-493a-a333-8f2b96f3acca) | ![창이 지니 효과로 독에 최소화되는 GIF](https://github.com/user-attachments/assets/878503a8-7286-445d-826b-41c18da013bc) |
+| **사용량 미리 보기** | **사용량 자세히** |
+| ![독과 메뉴 막대가 자동으로 숨었다 나타나는 GIF](https://github.com/user-attachments/assets/60a8f7c0-20fc-429b-977f-d5b4b7d97d88) | ![사용량 자세히 보기 GIF](https://github.com/user-attachments/assets/fbf21cf6-c1c0-4173-9d68-ae883f0d2a45) |
 
-## Features
+## 기능
 
-- Glass-style dock with smooth, cursor-based icon magnification.
-- Choose the dock's screen edge in Settings → Dock → *Position on screen*:
-  left, bottom, or right. Bottom is the default.
-- In Settings → Dock → *Apps shown*, show all displays' running apps or only
-  this display's. Pinned apps stay available on every Dock.
-- Launch, pin, reorder, and manage apps, including recent apps and open windows.
-- Group pinned apps into a single dock icon: drop one app onto another, click
-  the group to fan its apps out, and drag one out of the fan to take it back.
-- Hover over a running app to show live, titled previews of its windows
-  (Settings → Windows shows them for every app, only for apps with several
-  windows, or never); hover a preview to inspect the window at full size without activating it;
-  click a preview to switch to that window. Scroll over the previews for more
-  windows, or press Escape to dismiss it.
-- Minimized windows fold into their app's icon with the Genie effect; turn on
-  Settings → Windows → *Show minimized windows* to keep them as live thumbnails
-  on the right side of the dock instead.
-- Click the app already in front to minimize it, as on the Windows taskbar.
-- Right-click an app to see its jump list, with icons, as on the Windows
-  taskbar: pinned and recent items, the app's own categories and its tasks.
-- Drag and drop files onto apps, Downloads, or the Recycle Bin.
-- An optional clock at the end of the dock, beside the weather: the time and
-  a short date in your regional format. Turn it on in Settings → Dock; drag it
-  along the dock to put it before or after the weather.
-- A shortcuts folder at the right of the dock: its contents open as a menu,
-  with a submenu for each folder inside, like a Windows 10 taskbar toolbar.
-- Dock and menu bar visibility: always visible, automatic, or intelligent
-  (hidden only while the active window reaches under them).
-- Appearance: follow Windows, or pick Light, Dark, Frosted glass, Clear or
-  Liquid Glass; plus a wallpaper gallery with optional automatic changes.
-  Previews are bundled; originals download once and Windows handles rotation offline.
-- An optional system monitor in the menu bar: CPU, memory and network speed.
-- A search window, opened with Alt+Space or the menu bar's Search button:
-  apps, Windows settings, files by name and by content (through the Windows
-  Search index), a calculator, web and keyword searches, and offline
-  definitions. Chips, or Ctrl+1 to Ctrl+4, narrow the results to one category.
-  It follows the dock's theme and language; configure it, or turn
-  it off, in Settings → Search. Definitions are English only and need the
-  [WordNet 3.1](https://wordnet.princeton.edu/) dictionary: from a copy of
-  this repository, run `scripts\Get-Dictionary.ps1` once.
-- Optional music bars follow recent levels of the default audio output; no
-  audio capture, and no sampling while paused, hidden or muted.
-- A pixel-art mascot for moments worth it: AI plans, the battery, the network,
-  the recycle bin and a daily hello. Santa is the default; Claude's crab, a cat,
-  a fox, a capybara, a mochi and a girl remain available. Saved choices are kept;
-  an optional break reminder is off by default.
-- Optional battery levels for compatible connected mice and headsets. Enable
-  Settings → Menu bar → *Show accessory battery*; it is off by default.
-- A top menu bar with the app in front, clock, network, volume and battery, the
-  input language, microphone/camera in use, the hidden tray icons, plus
-  the Search and Task View buttons if enabled on the Windows taskbar. The
-  Widgets button is off by default and can be enabled in Settings. With more
-  than one display, each display shows the bar.
-  Promoted tray icons use Windows' cached images and may not reflect live
-  animations or speaking/mute states; the hidden-icons flyout remains native.
-- A hollow circle before the app's name that opens a menu like macOS's Apple
-  menu: about this PC, settings, recent apps, Force Quit, sleep, restart, shut
-  down, lock and sign out, asking first before anything that can lose work.
-  The ring fills as the menu springs out of it. It can be Windows' logo or your
-  own picture instead: PNG (best, transparent), ICO, JPG or BMP; square, 32 to
-  1024 pixels, up to 1 MB. Settings → Menu bar turns it off, or only its menu
-  or its movement.
-- A curved island in the menu bar for usage limits from Claude Code, Codex,
-  OpenCode Go, Z.ai GLM Coding Plan, Gemini CLI, and Antigravity. Z.ai shows
-  its 5-hour and weekly limits; Gemini Pro and Flash quotas appear separately
-  when available.
-  Claude uses its Code sign-in, with a local Desktop fallback when account and
-  organization can be verified and its saved quota is at most 20 minutes old.
-  A web-only sign-in is not read.
-- Separate Settings app with live changes and a configurable Genie animation.
-  Nine languages: English, Spanish, French, Simplified Chinese, Hindi, Arabic,
-  Bengali, Portuguese and Russian. Pick a language or follow Windows automatically.
+- 유리 느낌의 독, 마우스 위치에 따라 부드럽게 커지는 아이콘.
+- 설정 → 독 (Dock) → *화면 위치*에서 독을 둘 가장자리를 골라요: 왼쪽, 아래,
+  오른쪽. 기본값은 아래예요.
+- 설정 → 독 (Dock) → *표시할 앱*에서 모든 디스플레이의 실행 중인 앱을 보일지,
+  이 디스플레이의 앱만 보일지 골라요. 고정한 앱은 모든 독에 있어요.
+- 앱 실행, 고정, 순서 바꾸기, 관리. 최근 앱과 열린 창도 포함돼요.
+- 고정한 앱을 독 아이콘 하나로 묶을 수 있어요: 앱을 다른 앱 위에 놓으면
+  그룹이 되고, 그룹을 누르면 앱들이 펼쳐지며, 펼친 곳에서 하나를 끌어내면
+  다시 빠져요.
+- 실행 중인 앱에 마우스를 올리면 창 제목이 붙은 실시간 미리 보기가 떠요
+  (설정 → 창에서 모든 앱, 창이 여러 개인 앱만, 또는 끄기를 골라요). 미리 보기에
+  마우스를 올리면 그 창을 활성화하지 않고 원래 크기로 볼 수 있고, 누르면 그
+  창으로 넘어가요. 미리 보기 위에서 스크롤하면 창을 더 볼 수 있고, Esc로 닫아요.
+- 최소화한 창은 지니 효과와 함께 앱 아이콘 속으로 접혀요. 설정 → 창 →
+  *최소화된 창 표시*를 켜면 대신 독 오른쪽에 실시간 썸네일로 남아요.
+- 맨 앞에 있는 앱을 누르면 Windows 작업 표시줄처럼 최소화돼요.
+- 앱을 오른쪽 클릭하면 Windows 작업 표시줄처럼 아이콘이 붙은 점프 목록이
+  떠요: 고정 항목과 최근 항목, 앱이 정한 분류와 작업.
+- 파일을 앱, 다운로드, 휴지통으로 끌어다 놓을 수 있어요.
+- 독 끝 날씨 옆에 시계를 둘 수 있어요: 지역 형식에 맞춘 시각과 짧은 날짜.
+  설정 → 독 (Dock)에서 켜고, 독을 따라 끌어서 날씨 앞이나 뒤에 둬요.
+- 독 오른쪽의 바로 가기 폴더: Windows 10 작업 표시줄 도구 모음처럼, 내용이
+  메뉴로 열리고 안의 폴더마다 하위 메뉴가 생겨요.
+- 독과 메뉴 막대 표시 방식: 항상 표시, 자동 숨김, 스마트 숨김(앞에 있는
+  창이 그 밑까지 닿을 때만 숨김).
+- 화면 모양: Windows를 따르거나 밝게, 어둡게, 반투명 유리, 투명, Liquid Glass
+  중에서 고르고, 배경 화면 갤러리와 자동 변경도 있어요. 미리 보기는 함께
+  들어 있고, 원본은 한 번만 내려받으며 바꾸는 건 Windows가 오프라인으로 해요.
+- 메뉴 막대에 시스템 모니터를 띄울 수 있어요: CPU, 메모리, 네트워크 속도.
+- Alt+Space나 메뉴 막대의 검색 버튼으로 여는 검색 창: 앱, Windows 설정,
+  파일 이름과 내용(Windows 검색 색인 사용), 계산기, 웹·키워드 검색, 오프라인
+  사전. 칩이나 Ctrl+1~Ctrl+4로 결과를 한 종류로 좁혀요. 독의 테마와 언어를
+  따르고, 설정 → 검색에서 설정하거나 끌 수 있어요. 사전은 영어만 되고
+  [WordNet 3.1](https://wordnet.princeton.edu/) 사전이 필요해요: 이 저장소를
+  받은 폴더에서 `scripts\Get-Dictionary.ps1`을 한 번 실행하세요.
+- 음악 막대는 기본 오디오 출력의 최근 음량을 따라 움직여요. 소리를 녹음하지
+  않고, 일시 정지·숨김·음소거 중에는 측정하지 않아요.
+- 의미 있는 순간에 나오는 픽셀 아트 마스코트: AI 요금제, 배터리, 네트워크,
+  휴지통, 하루 인사. 기본은 산타이고, Claude의 게, 고양이, 여우, 카피바라,
+  모찌, 소녀도 고를 수 있어요. 고른 건 저장되고, 휴식 알림은 기본으로 꺼져
+  있어요.
+- 연결된 호환 마우스와 헤드셋의 배터리 잔량을 볼 수 있어요. 설정 → 메뉴 막대
+  → *주변기기 배터리*를 켜세요. 기본은 꺼져 있어요.
+- 맨 앞 앱 이름, 시계, 네트워크, 음량, 배터리, 입력 언어, 사용 중인 마이크·
+  카메라, 숨겨진 트레이 아이콘, 그리고 Windows 작업 표시줄에서 켜둔 경우 검색과
+  작업 보기 버튼이 있는 상단 메뉴 막대. 위젯 버튼은 기본으로 꺼져 있고 설정에서
+  켤 수 있어요. 디스플레이가 여러 개면 디스플레이마다 메뉴 막대가 떠요(이
+  포크에서는 디스플레이별로 끌 수 있어요). 고정된 트레이 아이콘은 Windows가
+  저장해둔 이미지를 써서 실시간 애니메이션이나 말하기·음소거 상태가 안 보일 수
+  있고, 숨겨진 아이콘 창은 Windows 기본 그대로예요.
+- 앱 이름 앞의 빈 동그라미를 누르면 macOS의 Apple 메뉴 같은 메뉴가 열려요:
+  이 PC 정보, 설정, 최근 앱, 강제 종료, 절전, 다시 시작, 시스템 종료, 잠금,
+  로그아웃. 작업을 잃을 수 있는 건 먼저 물어봐요. 메뉴가 튀어나오면서 동그라미가
+  채워져요. Windows 로고나 직접 고른 그림으로 바꿀 수 있어요: PNG(투명 배경이
+  가장 좋음), ICO, JPG, BMP, 정사각형 32~1024픽셀, 1MB 이하. 설정 → 메뉴 막대에서
+  끄거나, 메뉴나 움직임만 끌 수 있어요.
+- 메뉴 막대의 둥근 섬에 Claude Code, Codex, OpenCode Go, Z.ai GLM Coding Plan,
+  Gemini CLI, Antigravity의 사용 한도가 떠요. Z.ai는 5시간·주간 한도를,
+  Gemini는 가능하면 Pro와 Flash 할당량을 따로 보여줘요.
+  Claude는 Claude Code 로그인을 쓰고, 계정과 조직이 확인되고 저장된 할당량이
+  20분 이내일 때만 Desktop 앱의 로컬 정보를 대신 써요. 웹에서만 로그인한 건
+  읽지 않아요.
+- 바로 반영되는 별도 설정 앱, 지니 효과 애니메이션 조절. 한국어, 영어,
+  스페인어, 프랑스어, 중국어 간체, 힌디어, 아랍어, 벵골어, 포르투갈어,
+  러시아어를 지원하고, 언어를 고르거나 Windows를 자동으로 따를 수 있어요.
 
-The Genie effect is **on by default** and can be turned off in Settings → Windows.
-While enabled, Muelle temporarily disables Windows window transitions for
-tracked windows so its minimize animation can run; those transitions are
-restored when Muelle exits.
+지니 효과는 **기본으로 켜져 있고** 설정 → 창에서 끌 수 있어요. 켜져 있는
+동안 Muelle는 최소화 애니메이션을 위해 추적하는 창의 Windows 창 전환 효과를
+잠시 끄고, Muelle가 끝나면 되돌려요.
 
-## Install
+## 설치 (Muelle-sj)
 
-**[Download Muelle-Setup.exe](https://github.com/crafter-station/Muelle/releases/latest/download/Muelle-Setup.exe)**
-(Windows 10 version 1903 or later, or Windows 11; 64-bit) or pick a version from
-[Releases](https://github.com/crafter-station/Muelle/releases).
+[Releases](https://github.com/1awardjun/Muelle-sj/releases)에서
+`Muelle-sj-…-windows-x64.zip`을 받으세요(Windows 10 1903 이상 또는
+Windows 11, 64비트).
 
-1. Run `Muelle-Setup.exe`. It installs for your user only: no administrator
-   rights, no wizard, about two seconds.
-2. Muelle is new, so Windows SmartScreen may not recognize it yet and say it
-   protected your PC. Choose **More info → Run anyway**. See the
-   [code-signing policy](https://muelle.crafter.run/code-signing-policy).
-3. Open **Muelle** from the Start menu, then choose **Dock** to
-   personalize the dock and top menu bar.
+1. 아무 폴더에나 압축을 풀고 `muelle.exe`, `muelle-settings.exe`,
+   `WebView2Loader.dll` 세 파일을 같은 폴더에 두세요.
+2. 작업 표시줄을 대신하는 다른 독(원본 Muelle, Seelen UI 등)은 먼저 끄고
+   `muelle.exe`를 실행하세요.
+3. 코드 서명이 없어서 처음 실행할 때 Windows SmartScreen이 경고할 수 있어요.
+   **추가 정보 → 실행**을 고르면 돼요.
+4. 끄고 작업 표시줄을 되돌리려면: `muelle.exe --quit`
 
-## Try it on Windows
+원본 Muelle 설치 파일은 [원본 Releases](https://github.com/crafter-station/Muelle/releases)에
+있어요. 그건 원본을 설치하고, 이 포크의 기능은 들어 있지 않아요.
 
-### Prerequisites
+## Windows에서 직접 실행해 보기
 
-- Windows 10 (version 1903 or later) or Windows 11. On Windows 10, Muelle uses
-  the system host backdrop blur when Windows Transparency effects are on and
-  falls back to solid panels otherwise.
-- Rust with the MSVC toolchain and Visual Studio C++ Build Tools
-- Node.js and pnpm
+### 준비물
 
-### Run the dock
+- Windows 10(1903 이상) 또는 Windows 11. Windows 10에서는 Windows 투명 효과가
+  켜져 있으면 시스템 배경 흐림을 쓰고, 꺼져 있으면 단색 패널을 써요.
+- Rust와 MSVC 툴체인, Visual Studio C++ 빌드 도구
+- Node.js와 pnpm
 
-From the repository root:
+### 독 실행
+
+저장소 최상위 폴더에서:
 
 ```powershell
 cargo run -p muelle
 ```
 
-The dock hides the taskbar while it is running. Press **Ctrl+C** in the
-terminal to exit; Muelle should restore the taskbar automatically. If you need
-to restore it manually:
+독이 실행되는 동안 작업 표시줄은 숨겨져요. 터미널에서 **Ctrl+C**를 누르면
+끝나고, 작업 표시줄은 자동으로 돌아와요. 직접 되돌려야 하면:
 
 ```powershell
 cargo run -p muelle -- --restore
 ```
 
-### Run Settings
+### 설정 앱 실행
 
-Keep the dock running, open a second terminal, and run:
+독을 켜둔 채로 터미널을 하나 더 열고:
 
 ```powershell
 cd apps\settings
@@ -167,83 +174,78 @@ pnpm install
 pnpm tauri dev
 ```
 
-This opens the native Settings window. Frontend changes hot-reload; after
-changing the Rust backend, restart `tauri dev`. Settings changes are applied to
-the running dock.
+설정 창이 열려요. 화면 쪽 코드를 고치면 바로 반영되고, Rust 쪽을 고치면
+`tauri dev`를 다시 시작하세요. 설정을 바꾸면 실행 중인 독에 바로 적용돼요.
 
-## Build and test
+## 빌드와 테스트
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution requirements and PR evidence.
+기여 조건과 PR에 붙일 증거는 [CONTRIBUTING.md](CONTRIBUTING.md)를 보세요.
 
-From the repository root:
+저장소 최상위 폴더에서:
 
 ```powershell
 cargo fmt --all -- --check
 cargo test --workspace --locked
 ```
 
-To build the Settings frontend:
+설정 앱 화면 빌드:
 
 ```powershell
 cd apps\settings
 pnpm build
 ```
 
-## Project layout
+## 폴더 구성
 
-| Path | Purpose |
+| 경로 | 용도 |
 |---|---|
-| `apps/dock` | Native Windows dock |
-| `apps/settings` | Tauri desktop settings app |
-| `crates/muelle-core` | Platform-independent layout and animation logic |
-| `crates/muelle-shell` | Windows shell integration |
-| `crates/muelle-config` | Shared settings and persistence |
-| `crates/muelle-search` | Search window, run by the dock as a process of its own |
-| `muelle` | Astro website |
+| `apps/dock` | Windows 독 본체 |
+| `apps/settings` | Tauri 설정 앱 |
+| `crates/muelle-core` | 플랫폼과 무관한 배치·애니메이션 로직 |
+| `crates/muelle-shell` | Windows 셸 연동 |
+| `crates/muelle-config` | 공용 설정과 저장 |
+| `crates/muelle-search` | 독이 별도 프로세스로 띄우는 검색 창 |
+| `muelle` | Astro 웹사이트 |
 
-## Privacy
+## 개인 정보
 
-Muelle collects no data, has no telemetry and never sends anything to the
-project. Its network features are optional:
+Muelle는 데이터를 모으지 않고, 원격 측정도 없으며, 프로젝트로 아무것도
+보내지 않아요. 네트워크를 쓰는 기능은 모두 선택 사항이에요:
 
-- **Updates:** Settings asks GitHub Releases for a newer version when it
-  opens, and once a day, a couple of minutes after you turn on the computer,
-  Muelle does the same in the background and installs what it finds. Turn off
-  the installing in Settings → System
-  → *Install updates automatically*, or everything with *Check for updates
-  automatically*.
-- **AI provider usage:** while a supported client is running, Muelle reads its
-  existing local sign-in and asks that provider for available plan limits
-  every five minutes while visible, or when you press Refresh. For Gemini CLI
-  and Antigravity, Gemini Pro and Flash quotas are shown separately when
-  available; Antigravity is queried through its local service. Credentials stay
-  in memory and are never stored by Muelle.
-  Claude Desktop's optional fallback reads only local account metadata and
-  saved quota observations; it never decrypts Desktop credentials or adds HTTP
-  requests. Missing, ambiguous or expired observations are not displayed.
-  For Z.ai Coding Plan, Muelle reads
-  the key from OpenCode's local `auth.json` or `ZAI_API_KEY` /
-  `ZHIPU_API_KEY`, then sends it to Z.ai's quota service. Turn usage queries
-  off in Settings → Menu bar → *Show AI provider usage*.
+- **업데이트:** 원본 Muelle는 GitHub Releases에서 새 버전을 확인하고 설치해요.
+  **이 포크에서는 꺼져 있어서** 업데이트 확인을 하지 않아요.
+- **AI 서비스 사용량:** 지원하는 프로그램이 실행 중이면, Muelle는 그 프로그램의
+  기존 로컬 로그인 정보를 읽어서, 화면에 보이는 동안 5분마다 또는 새로고침을
+  누를 때 해당 서비스에 요금제 한도를 물어봐요. Gemini CLI와 Antigravity는
+  가능하면 Pro와 Flash 할당량을 따로 보여주고, Antigravity는 로컬 서비스로
+  조회해요. 인증 정보는 메모리에만 있고 Muelle가 저장하지 않아요.
+  Claude Desktop 대체 방식은 로컬 계정 정보와 저장된 할당량 기록만 읽어요.
+  Desktop 인증 정보를 풀거나 HTTP 요청을 더 하지 않아요. 없거나, 애매하거나,
+  오래된 기록은 표시하지 않아요.
+  Z.ai Coding Plan은 OpenCode의 로컬 `auth.json`이나 `ZAI_API_KEY` /
+  `ZHIPU_API_KEY`에서 키를 읽어 Z.ai 할당량 서비스로 보내요. 사용량 조회는
+  설정 → 메뉴 막대 → *AI 사용량*에서 꺼요.
 
-- **Weather:** when enabled, approximate Windows coordinates are sent to
-  Open-Meteo for a cached forecast (every 30 minutes while visible, or 60 in
-  energy saver). Settings resolves the current device's city through
-  BigDataCloud after Windows location consent, caching the name at the same
-  approximate coordinates. No IP fallback is used. BigDataCloud may use
-  anonymous location/IP pairings to improve its geolocation data. Manual city
-  search uses Open-Meteo only when submitted. Turning weather off stops these
-  requests.
+- **날씨:** 켜면 Windows의 대략적인 좌표를 Open-Meteo로 보내 예보를 받아
+  저장해둬요(보이는 동안 30분마다, 절전 모드에서는 60분마다). 설정 앱은
+  Windows 위치 권한을 받은 뒤 BigDataCloud로 현재 기기의 도시 이름을 찾고,
+  같은 대략 좌표에 그 이름을 저장해둬요. IP로 위치를 추측하지 않아요.
+  BigDataCloud는 익명의 위치·IP 쌍을 위치 데이터 개선에 쓸 수 있어요. 도시를
+  직접 검색할 때만 Open-Meteo를 써요. 날씨를 끄면 이 요청들도 멈춰요.
 
-Weather data: [Open-Meteo](https://open-meteo.com/) · location search:
-[GeoNames](https://www.geonames.org/) via Open-Meteo ·
+날씨 데이터: [Open-Meteo](https://open-meteo.com/) · 위치 검색:
+Open-Meteo를 통한 [GeoNames](https://www.geonames.org/) ·
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-Temperatures are rounded and hourly values grouped for display.
-Automatic city names: [BigDataCloud](https://www.bigdatacloud.com/docs/free-api/free-reverse-geocode-to-city-api).
+기온은 반올림하고, 시간별 값은 묶어서 보여줘요.
+자동 도시 이름: [BigDataCloud](https://www.bigdatacloud.com/docs/free-api/free-reverse-geocode-to-city-api).
 
-Search happens on your PC: what you type is not sent anywhere, and a web search
-opens your browser only when you choose that result. What you open from it is
-remembered in `%APPDATA%\Muelle\search-history.tsv` to rank it higher; turn that
-off, or clear it, in Settings → Search.
+검색은 PC 안에서만 해요: 입력한 내용은 어디에도 보내지 않고, 웹 검색은 그
+결과를 골랐을 때만 브라우저를 열어요. 검색에서 연 항목은 순위를 높이려고
+`%APPDATA%\Muelle\search-history.tsv`에 기억해두고, 설정 → 검색에서 끄거나
+지울 수 있어요.
 
-Details: [muelle.crafter.run/privacy](https://muelle.crafter.run/privacy).
+자세히: [muelle.crafter.run/privacy](https://muelle.crafter.run/privacy)
+
+## 라이선스
+
+MIT. 원본 저작권은 Muelle 기여자들에게 있어요([LICENSE](LICENSE)).

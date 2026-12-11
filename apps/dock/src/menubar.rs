@@ -736,6 +736,12 @@ pub struct MenuBar {
     /// Clickable spans, in window pixels.
     zones: Vec<(f32, f32, Action)>,
     visible: bool,
+    /// Muelle-sj: what the dock asked for with `set_visible`, before
+    /// `switched_off` keeps the bar off its display.
+    wanted_visible: bool,
+    /// Muelle-sj: the user turned the bar off on this display. The primary
+    /// bar keeps running hidden, for the copies on the other displays.
+    switched_off: bool,
     /// Whether the bar hides now, until the pointer reaches the top edge:
     /// always with "Automatically hide", and with "Intelligent" while the
     /// window in front reaches under it (`covered`).

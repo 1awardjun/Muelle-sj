@@ -369,6 +369,9 @@ impl App {
     /// shows it again when it no longer does.
     /// Creates or removes the menu bar to match the settings.
     pub(super) fn apply_menu_bar_setting(&mut self) {
+        // Muelle-sj: every tray icon on the taskbar (and so in the bar), or
+        // back as they were.
+        crate::tray_promote::apply(self.config.tray_show_all);
         let widgets = MenuBarWidgets {
             island_style: self.config.menu_bar_island_style,
             island_hover_expand: self.config.menu_bar_island_hover_expand,
@@ -434,20 +437,28 @@ impl App {
     /// Copies of the menu bar on the other displays, when chosen; run again
     /// when the displays change.
     pub(super) fn sync_menu_bar_displays(&mut self) {
+        // Muelle-sj: the displays whose bar the user turned off, looked up
+        // again here, since this also runs when the displays change.
+        self.menu_bar_off = super::visibility::menu_bar_off_screens(&self.config);
         let Some(bar) = &mut self.menubar else {
             return;
         };
+        let off = &self.menu_bar_off;
         let primary = primary_monitor().map(|monitor| monitor.screen);
         let displays: Vec<_> = if self.config.menu_bar_all_displays {
             monitor_rects()
                 .into_iter()
-                .filter(|screen| Some(*screen) != primary)
+                .filter(|screen| Some(*screen) != primary && !off.contains(screen))
                 .collect()
         } else {
             Vec::new()
         };
         if let Err(error) = bar.set_displays(&self.gfx, &displays) {
             muelle_shell::log::line(&format!("barra superior en otras pantallas: {error:#}"));
+        }
+        let primary_off = primary.is_some_and(|screen| off.contains(&screen));
+        if let Err(error) = bar.set_switched_off(primary_off) {
+            muelle_shell::log::line(&format!("barra superior apagada aquí: {error:#}"));
         }
     }
 

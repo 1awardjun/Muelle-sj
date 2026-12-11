@@ -1,7 +1,7 @@
 //! Persistent Muelle configuration stored in `%APPDATA%\Muelle\config.json`.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     env,
     fs::{self, File, TryLockError},
     io::{self, Write},
@@ -76,6 +76,12 @@ pub struct Config {
     /// identity (the same identity as `dock_monitor`). A display missing
     /// here uses `dock_position`, so an empty map behaves as before.
     pub dock_position_by_display: BTreeMap<String, DockPosition>,
+    /// Muelle-sj: displays, by interface identity, that show no menu bar.
+    /// Empty: the bar shows wherever `menu_bar_all_displays` puts it.
+    pub menu_bar_off_displays: BTreeSet<String>,
+    /// Muelle-sj: every notification icon shows on the taskbar, and so in
+    /// the menu bar, instead of some in the hidden-icons flyout.
+    pub tray_show_all: bool,
     /// Fixed display interface identity; None preserves automatic edge switching.
     pub dock_monitor: Option<String>,
     /// Show simultaneous Docks on every connected display at the same time.
@@ -637,6 +643,14 @@ impl Config {
         self.auto_hide || self.smart_hide
     }
 
+    /// Muelle-sj: whether the user turned the menu bar off on the display
+    /// with interface identity `display_id` (case-insensitive).
+    pub fn menu_bar_off_on(&self, display_id: &str) -> bool {
+        self.menu_bar_off_displays
+            .iter()
+            .any(|id| id.eq_ignore_ascii_case(display_id))
+    }
+
     /// The edge of the dock on the display with interface identity
     /// `display_id`: its own choice when it has one, otherwise the global one.
     pub fn dock_position_on(&self, display_id: Option<&str>) -> DockPosition {
@@ -665,6 +679,10 @@ impl Config {
             .retain(|id, _| valid_display_id(id));
         while self.dock_position_by_display.len() > MAX_DISPLAY_POSITIONS {
             self.dock_position_by_display.pop_last();
+        }
+        self.menu_bar_off_displays.retain(|id| valid_display_id(id));
+        while self.menu_bar_off_displays.len() > MAX_DISPLAY_POSITIONS {
+            self.menu_bar_off_displays.pop_last();
         }
         self.magnified_size = self
             .magnified_size
@@ -727,6 +745,8 @@ impl Default for Config {
             magnification: true,
             dock_position: DockPosition::Bottom,
             dock_position_by_display: BTreeMap::new(),
+            menu_bar_off_displays: BTreeSet::new(),
+            tray_show_all: false,
             dock_density: DockDensity::Normal,
             dock_auto_hide_speed: DockAutoHideSpeed::Fast,
             show_start: true,
@@ -1857,6 +1877,34 @@ mod tests {
         assert!(!hand_edited.dock_position_by_display.contains_key(" \n"));
         assert_eq!(
             hand_edited.dock_position_by_display.len(),
+            MAX_DISPLAY_POSITIONS
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn the_menu_bar_can_be_turned_off_per_display() -> Result<(), serde_json::Error> {
+        let old: Config = serde_json::from_str(r#"{"menuBar":true}"#)?;
+        assert!(old.menu_bar_off_displays.is_empty());
+        assert!(!old.menu_bar_off_on("any"));
+
+        let config: Config = serde_json::from_str(r#"{"menuBarOffDisplays":["MONITOR-B"]}"#)?;
+        assert!(config.menu_bar_off_on("monitor-b"));
+        assert!(!config.menu_bar_off_on("monitor-a"));
+        let saved: Config = serde_json::from_str(&serde_json::to_string(&config)?)?;
+        assert_eq!(saved.menu_bar_off_displays, config.menu_bar_off_displays);
+
+        let mut hand_edited = Config::default();
+        hand_edited.menu_bar_off_displays.insert("\u{7}".into());
+        for i in 0..40 {
+            hand_edited
+                .menu_bar_off_displays
+                .insert(format!("display-{i:02}"));
+        }
+        let hand_edited = hand_edited.sanitized();
+        assert!(!hand_edited.menu_bar_off_displays.contains("\u{7}"));
+        assert_eq!(
+            hand_edited.menu_bar_off_displays.len(),
             MAX_DISPLAY_POSITIONS
         );
         Ok(())

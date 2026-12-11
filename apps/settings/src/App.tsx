@@ -879,6 +879,35 @@ export function App() {
                     onChange={(menuBarDimInactive) => update({ menuBarDimInactive })}
                   />
                 </SubRow>
+                <SubRow label={t.trayShowAll} hint={t.trayShowAllHint} open={config.menuBar}>
+                  <Toggle
+                    label={t.trayShowAll}
+                    checked={config.trayShowAll ?? false}
+                    onChange={(trayShowAll) => update({ trayShowAll })}
+                  />
+                </SubRow>
+                <SubRow label={t.menuBarByDisplay} hint={t.menuBarByDisplayHint} open={config.menuBar && (config.menuBarAllDisplays ?? true) && displays.length > 1}>
+                  <div className="display-positions">
+                    {displays.map((display, index) => {
+                      const off = config.menuBarOffDisplays ?? [];
+                      const isOff = off.some((id) => id.toLowerCase() === display.id.toLowerCase());
+                      const name = `${index + 1} · ${display.name} · ${display.width} × ${display.height}${display.primary ? ` · ${t.dockMonitorPrimary}` : ""}`;
+                      return (
+                        <div key={display.id} className="display-switch">
+                          <span>{name}</span>
+                          <Toggle
+                            label={name}
+                            checked={!isOff}
+                            onChange={(on) => {
+                              const rest = off.filter((id) => id.toLowerCase() !== display.id.toLowerCase());
+                              update({ menuBarOffDisplays: on ? rest : [...rest, display.id] });
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </SubRow>
                 <SubRow
                   label={t.islandStyle}
                   stacked

@@ -17,6 +17,16 @@ copia la sección de la versión que se publica a la release de GitHub.
 - With Docks on every display, automatic and intelligent hiding work on each
   display's Dock, not only the primary one: each hides for an app window over
   it on its own display, and comes back from its own edge.
+- With the menu bar on all displays, it can be turned off on each display
+  (Settings → Menu bar → *Menu bar on each display*, `menuBarOffDisplays`).
+  A side Dock on such a display starts at the top of the screen.
+- *Always show all tray icons* (Settings → Menu bar, `trayShowAll`): every
+  notification icon, new ones too, shows on the taskbar and so in the bar.
+  Turning it off hides again only the icons it showed.
+- Tray icons show in the bar on Windows 11 builds where the positions Windows
+  reports for icons are not where the taskbar draws them: with exactly as
+  many icons as buttons in one row, they pair in left-to-right order.
+- The README is in Korean; the English one is `README.en.md`.
 - Update checks and automatic installs are off in this fork, since they
   would install the original Muelle.
 
@@ -27,6 +37,8 @@ copia la sección de la versión que se publica a la release de GitHub.
   `dockPositionByDisplay`). Las pantallas sin elección usan la posición global.
 - Con Docks en todas las pantallas, la ocultación automática e inteligente
   funciona en el Dock de cada pantalla, no solo en el principal.
+- Con la barra de menús en todas las pantallas, se puede desactivar en cada
+  pantalla (`menuBarOffDisplays`).
 - La búsqueda e instalación de actualizaciones están desactivadas en este fork,
   porque instalarían el Muelle original.
 

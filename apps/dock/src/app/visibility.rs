@@ -115,6 +115,31 @@ fn edges_for_displays<'a>(
         .collect()
 }
 
+/// Muelle-sj: the screens of the connected displays whose menu bar the user
+/// turned off. Nothing to look up while there are none.
+pub(super) fn menu_bar_off_screens(config: &muelle_config::Config) -> Vec<RECT> {
+    if config.menu_bar_off_displays.is_empty() {
+        return Vec::new();
+    }
+    off_screens(
+        config,
+        muelle_shell::system::displays::connected()
+            .iter()
+            .map(|display| (display.id.as_str(), display.monitor.screen)),
+    )
+}
+
+fn off_screens<'a>(
+    config: &muelle_config::Config,
+    displays: impl IntoIterator<Item = (&'a str, RECT)>,
+) -> Vec<RECT> {
+    displays
+        .into_iter()
+        .filter(|(id, _)| config.menu_bar_off_on(id))
+        .map(|(_, screen)| screen)
+        .collect()
+}
+
 /// Whether the menu bar on `display` is dimmed: the bar of a display other
 /// than the one in use (`followed`), as on macOS.
 fn menu_bar_dimmed_on(followed: Option<RECT>, display: RECT) -> bool {
@@ -231,6 +256,12 @@ impl App {
     /// display change, for `position_on`.
     pub(super) fn refresh_display_edges(&mut self) {
         self.display_edges = display_edges(&self.config);
+        self.menu_bar_off = menu_bar_off_screens(&self.config);
+    }
+
+    /// Muelle-sj: whether the user turned the menu bar off on `screen`.
+    pub(super) fn menu_bar_off_on(&self, screen: RECT) -> bool {
+        self.menu_bar_off.contains(&screen)
     }
 
     /// How much of `screen`'s top the menu bar keeps, for a dock on a side
@@ -256,7 +287,7 @@ impl App {
             primary_monitor()
         };
         display
-            .filter(|display| display.screen == screen)
+            .filter(|display| display.screen == screen && !self.menu_bar_off_on(screen))
             .map_or(0, |display| MenuBar::strip_height(display.scale))
     }
 
@@ -841,6 +872,26 @@ mod display_tests {
         // Unlike the single dock, which leaves for the display in use.
         let left_display = over;
         assert_eq!(app_overlap(left_display, dock, Some(elsewhere)), Some(true));
+    }
+
+    #[test]
+    fn the_menu_bar_is_off_only_on_the_displays_turned_off() {
+        let left = RECT {
+            left: -1920,
+            top: 0,
+            right: 0,
+            bottom: 1080,
+        };
+        let main = RECT {
+            left: 0,
+            top: 0,
+            right: 2560,
+            bottom: 1440,
+        };
+        let mut config = muelle_config::Config::default();
+        assert!(off_screens(&config, [("A", main), ("B", left)]).is_empty());
+        config.menu_bar_off_displays.insert("b".into());
+        assert_eq!(off_screens(&config, [("A", main), ("B", left)]), vec![left]);
     }
 
     #[test]

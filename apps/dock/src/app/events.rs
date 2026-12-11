@@ -218,6 +218,10 @@ fn press_menu_bar(app: &mut App, window: isize, x: f32, y: f32) -> Result<Option
 
 pub fn menu_bar_tray_changed(registry: bool) {
     with_app("iconos de bandeja", |app| {
+        // Muelle-sj: a new icon starts hidden; show it too.
+        if registry && app.config.tray_show_all {
+            crate::tray_promote::apply(true);
+        }
         if let Some(bar) = &mut app.menubar {
             bar.tray_changed(&app.gfx, registry)?;
         }

@@ -826,6 +826,8 @@ pub(crate) struct App {
     /// Muelle-sj: the screens whose display has its own dock edge, from
     /// `dockPositionByDisplay`. Empty when every display uses the global one.
     display_edges: Vec<(RECT, muelle_core::frame::DockEdge)>,
+    /// Muelle-sj: screens of the displays whose menu bar the user turned off.
+    menu_bar_off: Vec<RECT>,
     /// Display names already looked up, by app id.
     names: HashMap<String, String>,
     /// Windows whose system transitions are turned off (see `calm_windows`).

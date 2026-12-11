@@ -126,6 +126,7 @@ impl Fixture {
             dock_display: None,
             followed_display: None,
             display_edges: Vec::new(),
+            menu_bar_off: Vec::new(),
             names: HashMap::new(),
             calmed: Vec::new(),
             started: false,

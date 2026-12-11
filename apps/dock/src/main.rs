@@ -39,6 +39,7 @@ mod shell_work;
 mod strings;
 mod thumbnails;
 mod tray;
+mod tray_promote;
 mod usage;
 mod weather;
 

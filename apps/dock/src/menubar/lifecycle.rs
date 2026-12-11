@@ -152,6 +152,8 @@ impl MenuBar {
             look: None,
             zones: Vec::new(),
             visible: true,
+            wanted_visible: true,
+            switched_off: false,
             auto_hide,
             hide_setting: auto_hide,
             smart: false,
@@ -304,6 +306,8 @@ impl MenuBar {
     }
 
     pub fn set_visible(&mut self, visible: bool) -> Result<()> {
+        self.wanted_visible = visible;
+        let visible = visible && !self.switched_off;
         if !visible {
             self.cancel_island_hover();
             self.cancel_panel_close();
@@ -319,6 +323,17 @@ impl MenuBar {
             self.revealed = false;
         }
         self.place()
+    }
+
+    /// Muelle-sj: turns this bar off on its display, or back on. Off, it
+    /// stays hidden whatever `set_visible` asks, reserves nothing and does
+    /// not come out at the top edge.
+    pub fn set_switched_off(&mut self, off: bool) -> Result<()> {
+        if self.switched_off == off {
+            return Ok(());
+        }
+        self.switched_off = off;
+        self.set_visible(self.wanted_visible)
     }
 
     /// As on macOS, the bar of a display other than the one in use stays
@@ -377,7 +392,7 @@ impl MenuBar {
     /// are maximized below it: only while it neither auto-hides nor hides
     /// intelligently.
     pub(super) fn reserves(&self) -> bool {
-        !self.hide_setting && !self.smart
+        !self.switched_off && !self.hide_setting && !self.smart
     }
 
     /// Where the bar is on screen, shown or not.
@@ -425,7 +440,9 @@ impl MenuBar {
             let mut bar = Self::create_mirror(gfx, display, self.hide_setting, self.widgets)?;
             bar.set_smart_hide(self.smart)?;
             bar.set_clock_target(self.clock_target.as_deref());
-            bar.visible = self.visible;
+            // As the primary bar would be, even if it is off its own display.
+            bar.visible = self.wanted_visible;
+            bar.wanted_visible = self.wanted_visible;
             bar.picture.clone_from(&self.picture);
             self.mirrors.push(bar);
         }

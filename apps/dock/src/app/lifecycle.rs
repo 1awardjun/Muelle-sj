@@ -223,6 +223,7 @@ pub fn run() -> Result<()> {
             })
             .map(|monitor| monitor.screen);
         let display_edges = super::visibility::display_edges(&config);
+        let menu_bar_off = super::visibility::menu_bar_off_screens(&config);
         let mut app = App {
             visual,
             input,
@@ -287,6 +288,7 @@ pub fn run() -> Result<()> {
             dock_display,
             followed_display: None,
             display_edges,
+            menu_bar_off,
             names: HashMap::new(),
             calmed: Vec::new(),
             started: false,

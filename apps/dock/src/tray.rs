@@ -96,6 +96,7 @@ impl Watch {
                 if let Ok(mut client) = native::Client::new(events) {
                     let mut last_scan = Instant::now() - Duration::from_secs(1);
                     let mut retry = None;
+                    let mut last_counts = None;
                     while !stop.load(Ordering::Acquire) {
                         let mut command = match retry {
                             Some(delay) => match receiver.recv_timeout(delay) {
@@ -154,30 +155,24 @@ impl Watch {
                             .iter()
                             .filter_map(|r| registry::location(r, &owners).map(|rect| (r.id, rect)))
                             .collect();
+                        let button_rects: Vec<_> = buttons.iter().map(|b| b.rect).collect();
+                        let bound = bind(&locations, &button_rects);
+                        let counts = (locations.len(), buttons.len(), bound.len());
+                        if counts.2 < counts.1 && last_counts != Some(counts) {
+                            muelle_shell::log::line(&format!(
+                                "bandeja: {} iconos ubicados, {} botones, {} enlazados",
+                                counts.0, counts.1, counts.2
+                            ));
+                        }
+                        last_counts = Some(counts);
                         let mut icons = Vec::new();
                         for record in records {
-                            let Some((_, rect)) = locations.iter().find(|(id, _)| *id == record.id)
+                            let Some(&(_, index)) = bound.iter().find(|(id, _)| *id == record.id)
                             else {
                                 continue;
                             };
-                            let mut matches =
-                                buttons.iter().filter(|b| native::contains(b.rect, *rect));
-                            let Some(button) = matches.next() else {
-                                continue;
-                            };
-                            if matches.next().is_some() {
-                                continue;
-                            }
-                            // Never paint two cached records for one live button or
-                            // guess which app to activate when identities disagree.
-                            if locations
-                                .iter()
-                                .filter(|(_, r)| native::contains(button.rect, *r))
-                                .count()
-                                != 1
-                            {
-                                continue;
-                            }
+                            let button = &buttons[index];
+                            let rect = button.rect;
                             if let Command::Invoke(id, context) = command
                                 && id == record.id
                                 && let Err(error) = native::Client::invoke(button, context)
@@ -272,6 +267,67 @@ impl Drop for Watch {
     }
 }
 
+/// Which live button (by index) shows each located icon (by registry id).
+///
+/// A located icon binds to the one button its rectangle falls in, when that
+/// button holds no other icon. Muelle-sj: on some Windows 11 builds the
+/// positions Windows reports for icons (`Shell_NotifyIconGetRect`, from the
+/// legacy notification area) are not where the taskbar draws its buttons,
+/// so nothing binds. Then, only when there are exactly as many located icons
+/// as buttons, in one row, each pairs with the button at the same place in
+/// left-to-right order; anything less certain binds nothing.
+fn bind(
+    locations: &[(u64, windows::Win32::Foundation::RECT)],
+    buttons: &[windows::Win32::Foundation::RECT],
+) -> Vec<(u64, usize)> {
+    let mut bound = Vec::new();
+    for &(id, rect) in locations {
+        let mut matches = buttons
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| native::contains(**b, rect));
+        let Some((index, button)) = matches.next() else {
+            continue;
+        };
+        if matches.next().is_some() {
+            continue;
+        }
+        // Never paint two cached records for one live button or guess which
+        // app to activate when identities disagree.
+        if locations
+            .iter()
+            .filter(|(_, r)| native::contains(*button, *r))
+            .count()
+            == 1
+        {
+            bound.push((id, index));
+        }
+    }
+    if !bound.is_empty() || locations.is_empty() || locations.len() != buttons.len() {
+        return bound;
+    }
+    let mut icons: Vec<_> = locations.to_vec();
+    icons.sort_by_key(|(_, r)| (r.left, r.top));
+    let mut order: Vec<usize> = (0..buttons.len()).collect();
+    order.sort_by_key(|&i| (buttons[i].left, buttons[i].top));
+    let one_row = |rects: &mut dyn Iterator<Item = windows::Win32::Foundation::RECT>| {
+        let rects: Vec<_> = rects.collect();
+        rects
+            .windows(2)
+            .all(|pair| pair[0].left < pair[1].left && (pair[0].top - pair[1].top).abs() <= 4)
+    };
+    if !one_row(&mut icons.iter().map(|(_, r)| *r))
+        || !one_row(&mut order.iter().map(|&i| buttons[i]))
+    {
+        return Vec::new();
+    }
+    icons
+        .into_iter()
+        .zip(order)
+        .map(|((id, _), index)| (id, index))
+        .collect()
+}
+
 fn decode(bytes: &[u8]) -> Option<IconImage> {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     decoder.set_limits(png::Limits { bytes: 1024 * 1024 });
@@ -316,6 +372,32 @@ fn decode(bytes: &[u8]) -> Option<IconImage> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn rect(left: i32, top: i32, width: i32, height: i32) -> windows::Win32::Foundation::RECT {
+        windows::Win32::Foundation::RECT {
+            left,
+            top,
+            right: left + width,
+            bottom: top + height,
+        }
+    }
+
+    /// Muelle-sj: positions measured on a Windows 11 build where Windows
+    /// reports icons 326 pixels right of the taskbar's buttons.
+    #[test]
+    fn icons_bind_by_position_or_else_only_by_an_exact_row_order() {
+        let buttons = [rect(1590, 1438, 40, 50), rect(1630, 1438, 40, 50)];
+        // Where they overlap, by position.
+        let over = [(7, rect(1634, 1440, 32, 40)), (9, rect(1594, 1440, 32, 40))];
+        assert_eq!(bind(&over, &buttons), vec![(7, 1), (9, 0)]);
+        // Nowhere near: the same count in one row pairs in order.
+        let shifted = [(7, rect(1956, 1426, 48, 72)), (9, rect(1908, 1426, 48, 72))];
+        assert_eq!(bind(&shifted, &buttons), vec![(9, 0), (7, 1)]);
+        // A count that differs, or icons not in one row, binds nothing.
+        assert!(bind(&shifted[..1], &buttons).is_empty());
+        let scattered = [(7, rect(1956, 1426, 48, 72)), (9, rect(1908, 900, 48, 72))];
+        assert!(bind(&scattered, &buttons).is_empty());
+    }
 
     #[test]
     fn empty_snapshots_do_not_force_menu_bar_redraws() {
