@@ -124,6 +124,8 @@ export interface Config {
   magnification: boolean;
   magnifiedSize: number;
   dockPosition: DockPosition;
+  /** Muelle-sj: an edge for particular displays, by display id; others use `dockPosition`. */
+  dockPositionByDisplay?: Record<string, DockPosition>;
   dockMonitor: string | null;
   /** Show simultaneous Docks on every connected display at the same time. */
   dockAllDisplays?: boolean;

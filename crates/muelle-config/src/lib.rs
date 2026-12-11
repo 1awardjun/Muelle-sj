@@ -1,6 +1,7 @@
 //! Persistent Muelle configuration stored in `%APPDATA%\Muelle\config.json`.
 
 use std::{
+    collections::BTreeMap,
     env,
     fs::{self, File, TryLockError},
     io::{self, Write},
@@ -71,6 +72,10 @@ pub struct Config {
     /// The screen edge the dock sits on. Bottom by default, as on macOS;
     /// never the top, which belongs to the menu bar.
     pub dock_position: DockPosition,
+    /// Muelle-sj: the edge for particular displays, by display interface
+    /// identity (the same identity as `dock_monitor`). A display missing
+    /// here uses `dock_position`, so an empty map behaves as before.
+    pub dock_position_by_display: BTreeMap<String, DockPosition>,
     /// Fixed display interface identity; None preserves automatic edge switching.
     pub dock_monitor: Option<String>,
     /// Show simultaneous Docks on every connected display at the same time.
@@ -241,6 +246,20 @@ pub struct Config {
 pub struct DockGroup {
     pub id: String,
     pub apps: Vec<String>,
+}
+
+/// Muelle-sj: updates come from the original Muelle's releases, signed with
+/// its key; installing one would replace this fork. Off until the fork has
+/// its own release channel.
+pub const UPSTREAM_UPDATES: bool = false;
+
+/// More per-display edges than anyone has displays: a bound for hand-edited files.
+const MAX_DISPLAY_POSITIONS: usize = 16;
+
+/// A display interface identity as Windows reports it: not blank, bounded,
+/// and without control characters.
+fn valid_display_id(id: &str) -> bool {
+    !id.trim().is_empty() && id.len() <= 512 && !id.chars().any(char::is_control)
 }
 
 /// Speed of the genie. Three steps, not a slider: a duration in milliseconds
@@ -618,6 +637,19 @@ impl Config {
         self.auto_hide || self.smart_hide
     }
 
+    /// The edge of the dock on the display with interface identity
+    /// `display_id`: its own choice when it has one, otherwise the global one.
+    pub fn dock_position_on(&self, display_id: Option<&str>) -> DockPosition {
+        // Case-insensitive, as Windows compares interface identities.
+        display_id
+            .and_then(|id| {
+                self.dock_position_by_display
+                    .iter()
+                    .find(|(chosen, _)| chosen.eq_ignore_ascii_case(id))
+            })
+            .map_or(self.dock_position, |(_, &position)| position)
+    }
+
     /// Brings out-of-range values (a hand-edited file) back into range.
     #[must_use]
     pub fn sanitized(mut self) -> Self {
@@ -628,9 +660,12 @@ impl Config {
         self.dock_window_gap = self
             .dock_window_gap
             .clamp(DOCK_WINDOW_GAP_RANGE.0, DOCK_WINDOW_GAP_RANGE.1);
-        self.dock_monitor = self.dock_monitor.filter(|id| {
-            !id.trim().is_empty() && id.len() <= 512 && !id.chars().any(char::is_control)
-        });
+        self.dock_monitor = self.dock_monitor.filter(|id| valid_display_id(id));
+        self.dock_position_by_display
+            .retain(|id, _| valid_display_id(id));
+        while self.dock_position_by_display.len() > MAX_DISPLAY_POSITIONS {
+            self.dock_position_by_display.pop_last();
+        }
         self.magnified_size = self
             .magnified_size
             .clamp(self.icon_size, MAX_MAGNIFIED_SIZE);
@@ -691,6 +726,7 @@ impl Default for Config {
             dock_window_gap: 8,
             magnification: true,
             dock_position: DockPosition::Bottom,
+            dock_position_by_display: BTreeMap::new(),
             dock_density: DockDensity::Normal,
             dock_auto_hide_speed: DockAutoHideSpeed::Fast,
             show_start: true,
@@ -1781,6 +1817,49 @@ mod tests {
         }
         let left: Config = serde_json::from_str(r#"{"dockPosition":"left"}"#).unwrap_or_default();
         assert_eq!(left.dock_position, DockPosition::Left);
+    }
+
+    #[test]
+    fn each_display_can_choose_its_own_edge() -> Result<(), serde_json::Error> {
+        let old: Config = serde_json::from_str(r#"{"dockPosition":"left"}"#)?;
+        assert!(old.dock_position_by_display.is_empty());
+        assert_eq!(old.dock_position_on(Some("any")), DockPosition::Left);
+
+        let config: Config = serde_json::from_str(
+            r#"{"dockPosition":"bottom","dockPositionByDisplay":{"a":"right","b":"left","c":"top"}}"#,
+        )?;
+        assert_eq!(config.dock_position_on(Some("a")), DockPosition::Right);
+        assert_eq!(config.dock_position_on(Some("b")), DockPosition::Left);
+        // An unknown edge reads as the bottom, like the global setting.
+        assert_eq!(config.dock_position_on(Some("c")), DockPosition::Bottom);
+        assert_eq!(
+            config.dock_position_on(Some("unlisted")),
+            DockPosition::Bottom
+        );
+        assert_eq!(config.dock_position_on(None), DockPosition::Bottom);
+
+        let saved: Config = serde_json::from_str(&serde_json::to_string(&config)?)?;
+        assert_eq!(
+            saved.dock_position_by_display,
+            config.dock_position_by_display
+        );
+
+        let mut hand_edited = Config::default();
+        hand_edited
+            .dock_position_by_display
+            .insert(" \n".into(), DockPosition::Left);
+        for i in 0..40 {
+            hand_edited
+                .dock_position_by_display
+                .insert(format!("display-{i:02}"), DockPosition::Right);
+        }
+        let hand_edited = hand_edited.sanitized();
+        assert!(!hand_edited.dock_position_by_display.contains_key(" \n"));
+        assert_eq!(
+            hand_edited.dock_position_by_display.len(),
+            MAX_DISPLAY_POSITIONS
+        );
+        Ok(())
     }
 
     #[test]

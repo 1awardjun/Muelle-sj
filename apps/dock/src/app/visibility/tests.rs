@@ -125,6 +125,7 @@ impl Fixture {
             edge_watch: None,
             dock_display: None,
             followed_display: None,
+            display_edges: Vec::new(),
             names: HashMap::new(),
             calmed: Vec::new(),
             started: false,

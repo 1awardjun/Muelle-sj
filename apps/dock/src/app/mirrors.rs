@@ -248,7 +248,7 @@ impl App {
     }
 
     fn refresh_dock_mirror(&mut self, index: usize, monitor: Monitor) -> Result<()> {
-        let edge = self.position();
+        let edge = self.position_on(monitor.screen);
         let key = StageKey {
             edge_gap: self.config.dock_edge_gap,
             window_gap: self.config.dock_window_gap,

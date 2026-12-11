@@ -218,6 +218,7 @@ impl App {
             || config.language != self.config.language;
         let follow_changed = config.menu_bar_dim_inactive != self.config.menu_bar_dim_inactive;
         let moved = config.dock_position != self.config.dock_position
+            || config.dock_position_by_display != self.config.dock_position_by_display
             || config.dock_monitor != self.config.dock_monitor;
         apply_explorer_pin(&mut self.roster, config.pin_explorer);
         self.slide.omega = config.dock_auto_hide_speed.omega();

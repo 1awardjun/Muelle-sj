@@ -832,6 +832,8 @@ input:focus-visible {
 
 /* Native select: the platform owns popup behavior and keyboard navigation. */
 .select-wrap { position: relative; display: inline-flex; max-width: 100%; }
+/* Muelle-sj: one edge picker per display, stacked. */
+.display-positions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 100%; }
 .select-control { appearance: none; min-width: 170px; max-width: 100%; padding: 6px 10px; padding-inline-end: 30px; border: 1px solid var(--line); border-radius: 6px; background: var(--segment); color: var(--text); font: inherit; cursor: default; }
 .select-control:hover { border-color: var(--text-dim); }
 .select-control:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

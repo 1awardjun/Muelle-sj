@@ -56,6 +56,9 @@ import { WallpaperGallery } from "./WallpaperGallery";
 import { WeatherSettings } from "./WeatherSettings";
 import { type Texts, LANGUAGE_OPTIONS, resolveLanguage, textsFor } from "./i18n";
 
+/** Muelle-sj: the original Muelle's updates would replace this fork (see muelle_config::UPSTREAM_UPDATES). */
+const UPSTREAM_UPDATES: boolean = false;
+
 type UpdateState =
   | { kind: "off" }
   | { kind: "checking" }
@@ -171,7 +174,7 @@ export function App() {
         setConfig(loaded);
         setAutostartState(starts);
         // The only network access in Muelle, and the user can turn it off.
-        if (!loaded.checkUpdates) {
+        if (!UPSTREAM_UPDATES || !loaded.checkUpdates) {
           setUpdateState({ kind: "off" });
           return;
         }
@@ -540,6 +543,35 @@ export function App() {
                       ? { dockAllDisplays: true }
                       : { dockAllDisplays: false, dockMonitor: dockMonitor || null })} />
                 </Row>
+                {config.dockAllDisplays && displays.length > 1 && (
+                  <Row label={t.dockPositionByDisplay} hint={t.dockPositionByDisplayHint}>
+                    <div className="display-positions">
+                      {displays.map((display, index) => {
+                        const byDisplay = config.dockPositionByDisplay ?? {};
+                        const chosenKey = Object.keys(byDisplay).find((id) => id.toLowerCase() === display.id.toLowerCase());
+                        const name = `${index + 1} · ${display.name} · ${display.width} × ${display.height}${display.primary ? ` · ${t.dockMonitorPrimary}` : ""}`;
+                        return (
+                          <Select<DockPosition | "">
+                            key={display.id}
+                            label={name}
+                            value={chosenKey ? byDisplay[chosenKey] : ""}
+                            options={[
+                              { value: "", label: `${name} — ${t.dockPositionSameAsAbove}` },
+                              { value: "left", label: `${name} — ${t.dockPositionLeft}` },
+                              { value: "bottom", label: `${name} — ${t.dockPositionBottom}` },
+                              { value: "right", label: `${name} — ${t.dockPositionRight}` },
+                            ]}
+                            onChange={(position) => {
+                              const next = Object.fromEntries(Object.entries(byDisplay)
+                                .filter(([id]) => id.toLowerCase() !== display.id.toLowerCase()));
+                              if (position) next[display.id] = position;
+                              update({ dockPositionByDisplay: next });
+                            }} />
+                        );
+                      })}
+                    </div>
+                  </Row>
+                )}
                 {(displays.length !== 1 || config.dockApps === "display") && (
                   <Row label={t.dockApps} hint={t.dockAppsHint}>
                     <Select<DockApps> label={t.dockApps} value={config.dockApps ?? "all"}
@@ -1005,7 +1037,7 @@ export function App() {
                   />
                 </Row>
               </Card>
-              <Card title={t.updates}>
+              {UPSTREAM_UPDATES && <Card title={t.updates}>
                 <Row icon={<SettingIcon name="updates" />} label={t.checkUpdates} hint={t.checkUpdatesHint}>
                   <Toggle
                     label={t.checkUpdates}
@@ -1036,7 +1068,7 @@ export function App() {
                     </button>
                   )}
                 </Row>
-              </Card>
+              </Card>}
               <Card>
                 <Row icon={<SettingIcon name="reset" />} label={t.reset} hint={confirmingReset ? t.resetConfirmHint : t.resetHint}>
                   <button

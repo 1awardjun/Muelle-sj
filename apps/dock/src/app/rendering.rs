@@ -208,7 +208,7 @@ impl App {
         let monitor = self
             .dock_monitor()
             .context("no se pudo consultar el monitor del dock")?;
-        let edge = self.position();
+        let edge = self.position_on(monitor.screen);
         let key = StageKey {
             edge_gap: self.config.dock_edge_gap,
             window_gap: self.config.dock_window_gap,

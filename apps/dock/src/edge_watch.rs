@@ -57,9 +57,9 @@ struct Edges {
     window: isize,
     /// The top strip of each hidden menu bar, by its window.
     tops: Vec<(isize, RECT)>,
-    /// The displays a hidden dock can be revealed on, and the edge it sits on.
-    screens: Vec<RECT>,
-    dock_edge: DockEdge,
+    /// The displays a hidden dock can be revealed on, each with the edge its
+    /// dock sits on (Muelle-sj: it can differ per display).
+    screens: Vec<(RECT, DockEdge)>,
     pointer_screen: Option<RECT>,
     target: Option<Target>,
     entered: Option<Instant>,
@@ -69,7 +69,6 @@ static EDGES: Mutex<Edges> = Mutex::new(Edges {
     window: 0,
     tops: Vec::new(),
     screens: Vec::new(),
-    dock_edge: DockEdge::Bottom,
     pointer_screen: None,
     target: None,
     entered: None,
@@ -85,12 +84,20 @@ impl Edges {
         }
         // The menu bar, checked first, keeps the top corners.
         screen
-            .filter(|screen| match self.dock_edge {
+            .filter(|&screen| match self.edge_of(screen) {
                 DockEdge::Bottom => point.y >= screen.bottom - EDGE_DEPTH,
                 DockEdge::Left => point.x < screen.left + EDGE_DEPTH,
                 DockEdge::Right => point.x >= screen.right - EDGE_DEPTH,
             })
             .map(Target::Dock)
+    }
+
+    /// The edge the dock sits on for the watched `screen`.
+    fn edge_of(&self, screen: RECT) -> DockEdge {
+        self.screens
+            .iter()
+            .find(|(watched, _)| *watched == screen)
+            .map_or(DockEdge::Bottom, |&(_, edge)| edge)
     }
 
     /// Whether `point` is close to an edge that reveals something.
@@ -99,10 +106,10 @@ impl Edges {
         self.tops
             .iter()
             .any(|(_, top)| (top.left..top.right).contains(&point.x) && close(point.y, top.top))
-            || self.screens.iter().any(|screen| {
+            || self.screens.iter().any(|(screen, edge)| {
                 (screen.left..screen.right).contains(&point.x)
                     && (screen.top..screen.bottom).contains(&point.y)
-                    && match self.dock_edge {
+                    && match edge {
                         DockEdge::Bottom => close(point.y, screen.bottom - 1),
                         DockEdge::Left => close(point.x, screen.left),
                         DockEdge::Right => close(point.x, screen.right - 1),
@@ -111,10 +118,14 @@ impl Edges {
     }
 
     fn observe(&mut self, point: POINT, now: Instant) -> bool {
-        let screen = self.screens.iter().copied().find(|screen| {
-            (screen.left..screen.right).contains(&point.x)
-                && (screen.top..screen.bottom).contains(&point.y)
-        });
+        let screen = self
+            .screens
+            .iter()
+            .map(|&(screen, _)| screen)
+            .find(|screen| {
+                (screen.left..screen.right).contains(&point.x)
+                    && (screen.top..screen.bottom).contains(&point.y)
+            });
         let changed_screen = self.pointer_screen != screen;
         self.pointer_screen = screen;
         let target = self.at(point, screen);
@@ -141,15 +152,24 @@ impl Edges {
         }
     }
 
-    fn set_screens(&mut self, screens: Vec<RECT>, edge: DockEdge) {
+    fn set_screen_edges(&mut self, screens: Vec<(RECT, DockEdge)>) {
+        // A pending reveal is dropped when its display stops being watched
+        // or its dock moves to another edge.
         if let Some(Target::Dock(screen)) = self.target
-            && (!screens.contains(&screen) || edge != self.dock_edge)
+            && !screens
+                .iter()
+                .any(|&(watched, edge)| watched == screen && edge == self.edge_of(screen))
         {
             self.target = None;
             self.entered = None;
         }
         self.screens = screens;
-        self.dock_edge = edge;
+    }
+
+    /// Every display with its dock on the same `edge`, as before Muelle-sj.
+    #[cfg(test)]
+    fn set_screens(&mut self, screens: Vec<RECT>, edge: DockEdge) {
+        self.set_screen_edges(screens.into_iter().map(|screen| (screen, edge)).collect());
     }
 
     fn dwell(&mut self, point: POINT, now: Instant) -> Reveal {
@@ -177,9 +197,10 @@ pub fn set_menu_bar(bar: HWND, top: Option<RECT>) {
     lock().set_top(bar.0 as isize, top);
 }
 
-/// The displays a hidden dock can come out on, from `edge` of each.
-pub fn set_dock_monitors(screens: Vec<RECT>, edge: DockEdge) {
-    lock().set_screens(screens, edge);
+/// The displays a hidden dock can come out on, each with the edge it comes
+/// out from.
+pub fn set_dock_monitors(screens: Vec<(RECT, DockEdge)>) {
+    lock().set_screen_edges(screens);
 }
 
 pub fn poll(point: POINT) -> Reveal {
@@ -396,6 +417,56 @@ mod tests {
             Some(Target::Dock(screen))
         );
         assert_eq!(edges.at(POINT { x: 0, y: 500 }, Some(screen)), None);
+    }
+
+    /// Muelle-sj: right on the primary, left on the display to its left,
+    /// bottom on the one below.
+    #[test]
+    fn each_display_reveals_its_dock_from_its_own_edge() {
+        let primary = RECT {
+            left: 0,
+            top: 0,
+            right: 2048,
+            bottom: 1152,
+        };
+        let left = RECT {
+            left: -1920,
+            top: 0,
+            right: 0,
+            bottom: 1080,
+        };
+        let below = RECT {
+            left: 332,
+            top: 1440,
+            right: 1612,
+            bottom: 2293,
+        };
+        let mut edges = Edges::default();
+        edges.set_screen_edges(vec![
+            (primary, DockEdge::Right),
+            (left, DockEdge::Left),
+            (below, DockEdge::Bottom),
+        ]);
+        let reveals = |edges: &Edges, x, y, screen| edges.at(POINT { x, y }, Some(screen));
+        assert_eq!(
+            reveals(&edges, 2047, 600, primary),
+            Some(Target::Dock(primary))
+        );
+        assert_eq!(reveals(&edges, 1000, 1151, primary), None);
+        assert_eq!(reveals(&edges, -1920, 500, left), Some(Target::Dock(left)));
+        assert_eq!(reveals(&edges, -1, 500, left), None);
+        assert_eq!(reveals(&edges, 900, 2292, below), Some(Target::Dock(below)));
+        assert_eq!(reveals(&edges, 1611, 1800, below), None);
+        assert!(edges.near(POINT { x: 2040, y: 600 }));
+        assert!(!edges.near(POINT { x: 1000, y: 1150 }));
+
+        // A pending reveal on a display is dropped when its edge changes.
+        assert!(edges.observe(POINT { x: 2047, y: 600 }, Instant::now()));
+        assert_eq!(edges.target, Some(Target::Dock(primary)));
+        edges.set_screen_edges(vec![(primary, DockEdge::Right), (left, DockEdge::Bottom)]);
+        assert_eq!(edges.target, Some(Target::Dock(primary)));
+        edges.set_screen_edges(vec![(primary, DockEdge::Bottom), (left, DockEdge::Bottom)]);
+        assert_eq!(edges.target, None);
     }
 
     #[test]

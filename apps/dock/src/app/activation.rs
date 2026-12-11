@@ -319,7 +319,7 @@ impl App {
         );
         let icon_px = self.config.icon_size as f32 * scale;
         Some(FlightTarget {
-            slot: edge_fallback_slot(screen, self.position(), icon_px, aspect),
+            slot: edge_fallback_slot(screen, self.position_on(screen), icon_px, aspect),
             behind: bar,
         })
     }
@@ -449,7 +449,7 @@ impl App {
                 slot,
                 FlightPlacement {
                     screen,
-                    edge: self.position(),
+                    edge: self.position_on(screen),
                     behind,
                 },
                 self.config.genie_speed.seconds(),
@@ -530,7 +530,7 @@ impl App {
                 frame,
                 FlightPlacement {
                     screen,
-                    edge: self.position(),
+                    edge: self.position_on(screen),
                     behind,
                 },
                 self.config.genie_speed.seconds(),

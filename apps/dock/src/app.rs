@@ -823,6 +823,9 @@ pub(crate) struct App {
     /// With "follow the focused window", the display of the last window of
     /// the user's that was in front. Kept while the desktop or the dock is.
     followed_display: Option<RECT>,
+    /// Muelle-sj: the screens whose display has its own dock edge, from
+    /// `dockPositionByDisplay`. Empty when every display uses the global one.
+    display_edges: Vec<(RECT, muelle_core::frame::DockEdge)>,
     /// Display names already looked up, by app id.
     names: HashMap<String, String>,
     /// Windows whose system transitions are turned off (see `calm_windows`).

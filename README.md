@@ -1,3 +1,19 @@
+> **Muelle-sj** is an unofficial fork of
+> [Muelle](https://github.com/crafter-station/Muelle) by the Muelle
+> contributors (MIT). It adds one thing: **a different dock edge per display**
+> (for example right on one monitor, left on another, bottom on a third),
+> requested upstream in
+> [crafter-station/Muelle#194](https://github.com/crafter-station/Muelle/issues/194).
+> Everything else is the original Muelle; please report other issues there.
+>
+> - Settings → Dock → *Show Dock on* → **All displays**, then pick an edge
+>   for each display under **Position on each display**. Displays left on
+>   *Same as above* use the global *Position on screen*.
+> - Stored as `dockPositionByDisplay` in `%APPDATA%\Muelle\config.json`, keyed
+>   by display identity, so it follows the monitor when the arrangement changes.
+> - Automatic updates are switched off in this fork: Muelle's updater would
+>   install the original Muelle over it.
+
 <div align="center">
   
 <img width="50%" alt="Frame 1116606779" src="https://github.com/user-attachments/assets/8c715a53-a0df-4780-9dd4-09ce3ccd9043" />

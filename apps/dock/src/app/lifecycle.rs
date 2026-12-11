@@ -222,6 +222,7 @@ pub fn run() -> Result<()> {
                     .or_else(muelle_shell::system::primary_monitor)
             })
             .map(|monitor| monitor.screen);
+        let display_edges = super::visibility::display_edges(&config);
         let mut app = App {
             visual,
             input,
@@ -285,6 +286,7 @@ pub fn run() -> Result<()> {
             edge_watch: None,
             dock_display,
             followed_display: None,
+            display_edges,
             names: HashMap::new(),
             calmed: Vec::new(),
             started: false,
@@ -494,7 +496,10 @@ impl App {
     pub(super) fn schedule_update(&self) {
         // SAFETY: Timers on our own window; setting one again replaces it.
         unsafe {
-            if !self.config.check_updates || !self.config.auto_update {
+            if !muelle_config::UPSTREAM_UPDATES
+                || !self.config.check_updates
+                || !self.config.auto_update
+            {
                 let _ = KillTimer(Some(self.input), UPDATE_TIMER);
                 return;
             }
@@ -521,7 +526,10 @@ impl App {
         unsafe {
             let _ = KillTimer(Some(self.input), UPDATE_TIMER);
         }
-        if !self.config.check_updates || !self.config.auto_update {
+        if !muelle_config::UPSTREAM_UPDATES
+            || !self.config.check_updates
+            || !self.config.auto_update
+        {
             return;
         }
         // Installing restarts the dock: not in the middle of a game.

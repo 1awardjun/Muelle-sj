@@ -69,6 +69,45 @@ pub(super) fn remembered_display(remembered: Option<RECT>, monitors: &[RECT]) ->
     remembered.filter(|screen| monitors.contains(screen))
 }
 
+pub(super) fn dock_edge(position: DockPosition) -> DockEdge {
+    match position {
+        DockPosition::Bottom => DockEdge::Bottom,
+        DockPosition::Left => DockEdge::Left,
+        DockPosition::Right => DockEdge::Right,
+    }
+}
+
+/// Muelle-sj: the screen of every connected display with an edge of its own.
+/// Nothing to look up while no display has one.
+pub(super) fn display_edges(config: &muelle_config::Config) -> Vec<(RECT, DockEdge)> {
+    if config.dock_position_by_display.is_empty() {
+        return Vec::new();
+    }
+    edges_for_displays(
+        config,
+        muelle_shell::system::displays::connected()
+            .iter()
+            .map(|display| (display.id.as_str(), display.monitor.screen)),
+    )
+}
+
+/// The identity match is case-insensitive, as for `dockMonitor`.
+fn edges_for_displays<'a>(
+    config: &muelle_config::Config,
+    displays: impl IntoIterator<Item = (&'a str, RECT)>,
+) -> Vec<(RECT, DockEdge)> {
+    displays
+        .into_iter()
+        .filter_map(|(id, screen)| {
+            config
+                .dock_position_by_display
+                .iter()
+                .find(|(chosen, _)| chosen.eq_ignore_ascii_case(id))
+                .map(|(_, &position)| (screen, dock_edge(position)))
+        })
+        .collect()
+}
+
 /// Whether the menu bar on `display` is dimmed: the bar of a display other
 /// than the one in use (`followed`), as on macOS.
 fn menu_bar_dimmed_on(followed: Option<RECT>, display: RECT) -> bool {
@@ -165,13 +204,24 @@ impl App {
         self.render()
     }
 
-    /// The screen edge chosen in Settings.
+    /// The screen edge chosen in Settings for every display without its own.
     pub(super) fn position(&self) -> DockEdge {
-        match self.config.dock_position {
-            DockPosition::Bottom => DockEdge::Bottom,
-            DockPosition::Left => DockEdge::Left,
-            DockPosition::Right => DockEdge::Right,
-        }
+        dock_edge(self.config.dock_position)
+    }
+
+    /// Muelle-sj: the edge of the dock on `screen`, which may differ per
+    /// display (`dockPositionByDisplay`).
+    pub(super) fn position_on(&self, screen: RECT) -> DockEdge {
+        self.display_edges
+            .iter()
+            .find(|(rect, _)| *rect == screen)
+            .map_or_else(|| self.position(), |&(_, edge)| edge)
+    }
+
+    /// Looks up the connected displays again, after a settings change or a
+    /// display change, for `position_on`.
+    pub(super) fn refresh_display_edges(&mut self) {
+        self.display_edges = display_edges(&self.config);
     }
 
     /// How much of `screen`'s top the menu bar keeps, for a dock on a side
@@ -218,6 +268,7 @@ impl App {
     /// Runs after a settings change and after the displays change (Windows+P,
     /// a monitor plugged in or out, a new arrangement).
     pub(super) fn apply_edge_settings(&mut self) {
+        self.refresh_display_edges();
         if let Some(id) = &self.config.dock_monitor {
             let displays = muelle_shell::system::displays::connected();
             self.dock_display = muelle_shell::system::displays::selected(&displays, id)
@@ -255,7 +306,11 @@ impl App {
         // the desktop can cover the input strip. Reuse the shared edge observer
         // to raise our own windows on dwell, without activating another window.
         let watch_dock = !screens.is_empty();
-        edge_watch::set_dock_monitors(screens, self.position());
+        let screens = screens
+            .into_iter()
+            .map(|screen| (screen, self.position_on(screen)))
+            .collect();
+        edge_watch::set_dock_monitors(screens);
         // Both hiding modes of the menu bar reveal it at the top edge; the
         // intelligent one while a window covers it (issue #61).
         let enabled = watch_dock
@@ -676,6 +731,38 @@ pub(in crate::app) mod tests;
 #[cfg(test)]
 mod display_tests {
     use super::*;
+
+    #[test]
+    fn displays_get_their_own_edge_by_identity_ignoring_case() {
+        let screen = |left| RECT {
+            left,
+            top: 0,
+            right: left + 1920,
+            bottom: 1080,
+        };
+        let mut config = muelle_config::Config::default();
+        config
+            .dock_position_by_display
+            .insert("MONITOR-A".into(), DockPosition::Right);
+        config
+            .dock_position_by_display
+            .insert("monitor-b".into(), DockPosition::Left);
+        let edges = edges_for_displays(
+            &config,
+            [
+                ("monitor-a", screen(0)),
+                ("Monitor-B", screen(-1920)),
+                ("monitor-c", screen(1920)),
+            ],
+        );
+        assert_eq!(
+            edges,
+            vec![
+                (screen(0), DockEdge::Right),
+                (screen(-1920), DockEdge::Left)
+            ]
+        );
+    }
 
     #[test]
     fn a_display_that_is_gone_or_moved_is_forgotten() {

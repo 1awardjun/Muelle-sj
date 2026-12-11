@@ -6,6 +6,25 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [Muelle-sj, based on 0.1.36]
+
+### English
+
+- Each display can have its own dock edge when Docks show on every display
+  (Settings → Dock → *Position on each display*, `dockPositionByDisplay`).
+  The edge reveal, Genie animations and reserved work area follow each
+  display's edge. Displays without a choice keep the global position.
+- Update checks and automatic installs are off in this fork, since they
+  would install the original Muelle.
+
+### Español
+
+- Cada pantalla puede tener su propio borde del Dock cuando hay Docks en todas
+  las pantallas (Ajustes → Dock → *Posición en cada pantalla*,
+  `dockPositionByDisplay`). Las pantallas sin elección usan la posición global.
+- La búsqueda e instalación de actualizaciones están desactivadas en este fork,
+  porque instalarían el Muelle original.
+
 ## [0.1.36]
 
 ### English
