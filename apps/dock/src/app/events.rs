@@ -208,6 +208,7 @@ fn press_menu_bar(app: &mut App, window: isize, x: f32, y: f32) -> Result<Option
                 gfx: gfx.clone(),
                 anchor,
                 look: crate::appearance::menu_bar(),
+                placement: crate::menu::Placement::Below,
             }));
         }
         bar.click(&gfx, x, y)?;

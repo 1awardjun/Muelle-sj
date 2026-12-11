@@ -26,8 +26,11 @@ mod music_visualizer;
 mod paint;
 mod panels;
 mod render;
+mod strip;
 mod visibility;
 mod window;
+
+pub use strip::{StripPress, StripSpec};
 
 #[cfg(test)]
 mod island_tests;
@@ -851,6 +854,9 @@ pub struct MenuBar {
     mirror: Option<Mirror>,
     /// The copies on the other displays, kept in step by `apply_look`.
     mirrors: Vec<MenuBar>,
+    /// Muelle-sj: the bar on the dock's line, one per display that has a
+    /// dock, with "Menu bar with the dock" on (see `strip`).
+    strips: Vec<strip::Strip>,
     /// The display of the window in front, when known: the app name is
     /// dimmed on the bars of the other displays.
     active_display: Option<RECT>,

@@ -82,6 +82,9 @@ pub struct Config {
     /// Muelle-sj: every notification icon shows on the taskbar, and so in
     /// the menu bar, instead of some in the hidden-icons flyout.
     pub tray_show_all: bool,
+    /// Muelle-sj: on a display with a dock, the menu bar's items sit on the
+    /// dock's line, either side of it, instead of in a bar across the top.
+    pub menu_bar_with_dock: bool,
     /// Fixed display interface identity; None preserves automatic edge switching.
     pub dock_monitor: Option<String>,
     /// Show simultaneous Docks on every connected display at the same time.
@@ -747,6 +750,7 @@ impl Default for Config {
             dock_position_by_display: BTreeMap::new(),
             menu_bar_off_displays: BTreeSet::new(),
             tray_show_all: false,
+            menu_bar_with_dock: false,
             dock_density: DockDensity::Normal,
             dock_auto_hide_speed: DockAutoHideSpeed::Fast,
             show_start: true,

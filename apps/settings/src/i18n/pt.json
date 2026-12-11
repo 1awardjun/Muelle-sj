@@ -87,6 +87,8 @@
   "menuBarDimInactiveHint": "Como no macOS, a barra de uma tela em que você não está trabalhando fica atenuada.",
   "trayShowAll": "Mostrar sempre todos os ícones da bandeja",
   "trayShowAllHint": "Todos os ícones de notificação aparecem na barra, os novos também, em vez do menu de ícones ocultos. Ao desativar, os que ele mostrou voltam a ficar ocultos.",
+  "menuBarWithDock": "Barra de menus junto à Dock",
+  "menuBarWithDockHint": "Em cada tela com Dock, os itens da barra de menus ficam na linha da Dock, dos dois lados, em vez de no topo. Funciona com a Dock embaixo, à esquerda ou à direita.",
   "menuBarByDisplay": "Barra de menus em cada tela",
   "menuBarByDisplayHint": "Desative a barra de menus nas telas em que não a quiser.",
   "menuBarContent": "Na barra",

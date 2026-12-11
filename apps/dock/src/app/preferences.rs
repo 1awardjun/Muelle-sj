@@ -439,7 +439,7 @@ impl App {
     pub(super) fn sync_menu_bar_displays(&mut self) {
         // Muelle-sj: the displays whose bar the user turned off, looked up
         // again here, since this also runs when the displays change.
-        self.menu_bar_off = super::visibility::menu_bar_off_screens(&self.config);
+        self.menu_bar_off = self.menu_bar_off_now();
         let Some(bar) = &mut self.menubar else {
             return;
         };

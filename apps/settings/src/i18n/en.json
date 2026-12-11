@@ -87,6 +87,8 @@
   "menuBarDimInactiveHint": "As on macOS, the bar of a display you are not working on dims.",
   "trayShowAll": "Always show all tray icons",
   "trayShowAllHint": "Every notification icon shows in the bar, new ones too, instead of in the hidden-icons menu. Turning this off hides again the ones it showed.",
+  "menuBarWithDock": "Menu bar with the dock",
+  "menuBarWithDockHint": "On each display with a dock, the menu bar's items sit on the dock's line, either side of it, instead of across the top. Works with the dock on the bottom, left or right.",
   "menuBarByDisplay": "Menu bar on each display",
   "menuBarByDisplayHint": "Turn the menu bar off on the displays where you don't want it.",
   "menuBarContent": "In the bar",

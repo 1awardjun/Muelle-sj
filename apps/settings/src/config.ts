@@ -130,6 +130,7 @@ export interface Config {
   menuBarOffDisplays?: string[];
   /** Muelle-sj: every tray icon on the taskbar and in the menu bar. */
   trayShowAll?: boolean;
+  menuBarWithDock?: boolean;
   dockMonitor: string | null;
   /** Show simultaneous Docks on every connected display at the same time. */
   dockAllDisplays?: boolean;

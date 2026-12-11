@@ -87,6 +87,8 @@
   "menuBarDimInactiveHint": "与 macOS 一样，你未在使用的显示器上的菜单栏会变暗。",
   "trayShowAll": "始终显示所有托盘图标",
   "trayShowAllHint": "所有通知图标（包括新图标）都显示在菜单栏中，而不是隐藏图标菜单里。关闭后，会重新隐藏由此显示的图标。",
+  "menuBarWithDock": "菜单栏与程序坞合并",
+  "menuBarWithDockHint": "在有程序坞的每个显示器上，菜单栏的项目会放在程序坞所在的那一行两侧，而不是屏幕顶部。程序坞在底部、左侧或右侧时均可使用。",
   "menuBarByDisplay": "每个显示器的菜单栏",
   "menuBarByDisplayHint": "在不需要菜单栏的显示器上将其关闭。",
   "menuBarContent": "栏中显示",

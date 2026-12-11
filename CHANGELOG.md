@@ -26,6 +26,12 @@ copia la sección de la versión que se publica a la release de GitHub.
 - Tray icons show in the bar on Windows 11 builds where the positions Windows
   reports for icons are not where the taskbar draws them: with exactly as
   many icons as buttons in one row, they pair in left-to-right order.
+- *Menu bar with the dock* (Settings → Menu bar, `menuBarWithDock`): on each
+  display with a Dock, the bar across the top gives way to a strip on the
+  Dock's line, with the Dock in its middle: the circle and the app's name
+  before it, the status items, tray icons and clock after it. On a side Dock
+  the items stack in a column with a short clock. Menus from the strip open
+  toward the middle of the screen.
 - The README is in Korean; the English one is `README.en.md`.
 - Update checks and automatic installs are off in this fork, since they
   would install the original Muelle.
@@ -39,6 +45,9 @@ copia la sección de la versión que se publica a la release de GitHub.
   funciona en el Dock de cada pantalla, no solo en el principal.
 - Con la barra de menús en todas las pantallas, se puede desactivar en cada
   pantalla (`menuBarOffDisplays`).
+- *Mostrar siempre todos los iconos de la bandeja* (`trayShowAll`).
+- *Barra de menús junto al Dock* (`menuBarWithDock`): en cada pantalla con
+  Dock, los elementos de la barra van en la línea del Dock, a ambos lados.
 - La búsqueda e instalación de actualizaciones están desactivadas en este fork,
   porque instalarían el Muelle original.
 

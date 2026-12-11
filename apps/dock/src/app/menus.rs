@@ -64,7 +64,12 @@ pub(super) fn run_outside(outside: Outside) {
             weather,
             point: (point.x, point.y),
         }),
-        Outside::InputMenu { gfx, anchor, look } => {
+        Outside::InputMenu {
+            gfx,
+            anchor,
+            look,
+            placement,
+        } => {
             use muelle_shell::keyboard;
             let context = keyboard::Context::current();
             let layouts = keyboard::layouts(strings::text().keyboard);
@@ -128,7 +133,7 @@ pub(super) fn run_outside(outside: Outside) {
                 app.suspend_companion();
                 Ok(())
             });
-            let chosen = menu::show_below(&gfx, owner, &items, anchor, look);
+            let chosen = menu::show(&gfx, owner, &items, anchor, look, placement);
             with_app("cerrar selector de teclado", App::after_menu);
             if chosen == Some(SETTINGS) {
                 submit(ShellAction::Open {

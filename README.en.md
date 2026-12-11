@@ -25,6 +25,11 @@
 >   turning it off hides again only the ones it showed. Also fixes tray icons
 >   missing from the bar on Windows 11 builds where the icon positions Windows
 >   reports are not where the taskbar draws its buttons.
+> - **Menu bar with the dock** (Settings → Menu bar, `menuBarWithDock`): on a
+>   display with a dock, the bar's items sit on the dock's line instead of
+>   across the top, the dock in the middle: the circle and app name before it,
+>   the clock, status and tray icons after it. Side docks stack them in a
+>   column with a short clock. Menus from it open toward the screen's middle.
 > - Stored as `dockPositionByDisplay` in `%APPDATA%\Muelle\config.json`, keyed
 >   by display identity, so it follows the monitor when the arrangement changes.
 > - Automatic updates are switched off in this fork: Muelle's updater would

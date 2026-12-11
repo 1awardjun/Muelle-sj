@@ -32,6 +32,8 @@ mod mirrors;
 mod preferences;
 mod previews;
 mod rendering;
+mod strips;
+pub use strips::menu_bar_strip_pressed;
 mod system_menu;
 mod visibility;
 mod weather;
@@ -456,6 +458,9 @@ pub(crate) enum Outside {
         gfx: Gfx,
         anchor: POINT,
         look: crate::appearance::Look,
+        /// Muelle-sj: below the bar at the top; above or beside the bar
+        /// along the dock.
+        placement: crate::menu::Placement,
     },
     QuitDock,
     OpenSettings {

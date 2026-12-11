@@ -886,6 +886,13 @@ export function App() {
                     onChange={(trayShowAll) => update({ trayShowAll })}
                   />
                 </SubRow>
+                <SubRow label={t.menuBarWithDock} hint={t.menuBarWithDockHint} open={config.menuBar}>
+                  <Toggle
+                    label={t.menuBarWithDock}
+                    checked={config.menuBarWithDock ?? false}
+                    onChange={(menuBarWithDock) => update({ menuBarWithDock })}
+                  />
+                </SubRow>
                 <SubRow label={t.menuBarByDisplay} hint={t.menuBarByDisplayHint} open={config.menuBar && (config.menuBarAllDisplays ?? true) && displays.length > 1}>
                   <div className="display-positions">
                     {displays.map((display, index) => {

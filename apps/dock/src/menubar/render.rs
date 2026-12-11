@@ -38,13 +38,13 @@ use super::{
 
 /// How far the app's name rises above the middle of the bar, in DIPs: the
 /// letters sit about this low in their line box at the bar's 13 DIP size.
-const NAME_LIFT: f32 = 1.2;
+pub(super) const NAME_LIFT: f32 = 1.2;
 
 impl MenuBar {
     /// The icon before the app's name, `side` pixels square, as it is while
     /// its menu is `open` or closed; if it `moves`, it gets there from the
     /// other state. The ring fills, Windows' squares turn, and all dip.
-    fn menu_icon(
+    pub(super) fn menu_icon(
         &self,
         gfx: &Gfx,
         look: &Look,

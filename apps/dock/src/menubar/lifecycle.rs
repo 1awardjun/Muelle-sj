@@ -269,6 +269,7 @@ impl MenuBar {
                 .flatten(),
             mirror,
             mirrors: Vec::new(),
+            strips: Vec::new(),
             active_display: None,
         };
         // A copy draws once the primary bar gives it something to draw.
@@ -540,6 +541,11 @@ impl MenuBar {
     }
 
     pub(super) fn sync_mirrors(&mut self, gfx: &Gfx) {
+        if self.mirror.is_none()
+            && let Err(error) = self.draw_strips(gfx)
+        {
+            muelle_shell::log::line(&format!("barra superior junto al dock: {error:#}"));
+        }
         if self.mirrors.is_empty() {
             return;
         }

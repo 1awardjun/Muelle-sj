@@ -256,7 +256,33 @@ impl App {
     /// display change, for `position_on`.
     pub(super) fn refresh_display_edges(&mut self) {
         self.display_edges = display_edges(&self.config);
-        self.menu_bar_off = menu_bar_off_screens(&self.config);
+        self.menu_bar_off = self.menu_bar_off_now();
+    }
+
+    /// Muelle-sj: the screens that show no menu bar across the top: those
+    /// the user turned it off on and, with "Menu bar with the dock", those
+    /// with a dock, where it sits on the dock's line instead.
+    pub(super) fn menu_bar_off_now(&self) -> Vec<RECT> {
+        let mut off = menu_bar_off_screens(&self.config);
+        if self.config.menu_bar_with_dock {
+            let docks: Vec<RECT> = if self.config.dock_all_displays {
+                monitor_rects()
+            } else {
+                // Where the dock is drawn now, else where it goes.
+                self.stage
+                    .as_ref()
+                    .map(|stage| stage.key.screen)
+                    .or_else(|| self.dock_monitor().map(|monitor| monitor.screen))
+                    .into_iter()
+                    .collect()
+            };
+            for screen in docks {
+                if !off.contains(&screen) {
+                    off.push(screen);
+                }
+            }
+        }
+        off
     }
 
     /// Muelle-sj: whether the user turned the menu bar off on `screen`.

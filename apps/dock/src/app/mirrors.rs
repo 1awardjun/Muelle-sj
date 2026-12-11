@@ -521,6 +521,8 @@ impl App {
         for mirror in &mut self.dock_mirrors {
             mirror.render()?;
         }
+        // Muelle-sj: the menu bar on each dock's line follows its dock.
+        self.sync_menu_bar_strips();
         Ok(())
     }
 

@@ -82,6 +82,9 @@ pub(crate) struct Request {
     look: appearance::Look,
     /// Where the menu springs from; `None` shows it at once.
     spring: Option<POINT>,
+    /// Muelle-sj: which side of `anchor` it opens on: below on the bar at
+    /// the top, above or beside on the bar along the dock.
+    placement: menu::Placement,
     /// Every window, those of other desktops and hidden ones included.
     windows: Vec<TrackedWindow>,
     /// The windows the dock shows: their apps are the ones open.
@@ -289,12 +292,16 @@ pub(crate) fn show(request: Request, owner: HWND) -> Option<Outside> {
         anchor,
         look,
         spring,
+        placement,
         windows,
         shown,
         front,
         recent,
     } = request;
     let below = |items: &[MenuItem]| match spring {
+        _ if placement != menu::Placement::Below => {
+            menu::show(&gfx, owner, items, anchor, look, placement)
+        }
         Some(origin) => menu::show_springing(&gfx, owner, items, anchor, look, origin),
         None => menu::show_below(&gfx, owner, items, anchor, look),
     };
@@ -393,6 +400,21 @@ fn disabled(command: u32, label: String) -> MenuItem {
 impl App {
     /// The menu bar's circle, at `button` on screen, was pressed.
     pub(super) fn system_menu(&mut self, button: RECT) -> Result<Option<Outside>> {
+        let anchor = POINT {
+            x: button.left,
+            y: button.bottom + GAP,
+        };
+        self.system_menu_from(button, anchor, menu::Placement::Below)
+    }
+
+    /// Muelle-sj: the menu from the circle at `button`, opening on the
+    /// `placement` side of `anchor`.
+    pub(super) fn system_menu_from(
+        &mut self,
+        button: RECT,
+        anchor: POINT,
+        placement: menu::Placement,
+    ) -> Result<Option<Outside>> {
         if self.menu_open {
             return Ok(None);
         }
@@ -416,17 +438,15 @@ impl App {
             .menubar
             .as_mut()
             .and_then(|bar| bar.bar_at(button).system_menu_origin())
-            .filter(|_| system::animations_enabled());
+            .filter(|_| system::animations_enabled() && placement == menu::Placement::Below);
         self.menu_open = true;
         self.render()?;
         Ok(Some(Outside::SystemMenu(Request {
             gfx: self.gfx.clone(),
-            anchor: POINT {
-                x: button.left,
-                y: button.bottom + GAP,
-            },
+            anchor,
             look: appearance::menu_bar(),
             spring,
+            placement,
             windows,
             shown: self.windows.clone(),
             front,
