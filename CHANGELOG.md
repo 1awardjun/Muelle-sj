@@ -34,14 +34,16 @@ copia la sección de la versión que se publica a la release de GitHub.
   toward the middle of the screen. There is no band behind the items: each
   sits on a rounded capsule of its own, and the room between them shows
   and takes clicks for the desktop.
-  Tray icons that do not all fit on one side of the Dock go on as many as
-  fit, then on the other side, instead of all disappearing. The system
-  monitor and accessory batteries show on the strip too. The bar's island
-  (the music player, AI usage and their panels) stays at the top centre of
-  the main display, on no band, taking clicks only there; the menu bar's
-  hiding mode applies to it. "Dim inactive displays", "Show on all displays"
-  and turning the bar off on a display apply to the strips. Settings moves
-  the switch to the top of Menu bar and says what each row does with it.
+  The strip takes the dock's whole edge and the Dock rests just inside it,
+  so every item of the bar fits: all the tray icons (the hidden-icons arrow
+  pointing toward the screen), the system monitor, accessory batteries, the
+  music player and AI usage. The music, AI usage and volume panels open
+  beside the strip, past the Dock; the item that opened one closes it.
+  The Dock's windows no longer reach over the strip, where they took its
+  clicks (tray icons included), and a Dock built again keeps its strip.
+  "Dim inactive displays", "Show on all displays" and turning the bar off
+  on a display apply to the strips. Settings moves the switch to the top of
+  Menu bar and says what each row does with it.
 - With Docks on all displays, a Dock hidden for a full-screen app on one
   display no longer comes back when a window on another display is clicked.
   The same for intelligent hiding: while the user works on another display,
@@ -64,10 +66,11 @@ copia la sección de la versión que se publica a la release de GitHub.
   pantalla (`menuBarOffDisplays`).
 - *Mostrar siempre todos los iconos de la bandeja* (`trayShowAll`).
 - *Barra de menús junto al Dock* (`menuBarWithDock`): en cada pantalla con
-  Dock, los elementos de la barra van en la línea del Dock, a ambos lados,
-  cada uno en su propia cápsula redondeada, sin franja detrás, con el
-  monitor del sistema y la batería de accesorios. La isla (reproductor y
-  uso de IA) queda arriba en el centro de la pantalla principal.
+  Dock, todos los elementos de la barra van en una franja a lo largo de todo
+  el borde, con el Dock justo dentro, cada uno en su propia cápsula
+  redondeada: la bandeja completa, el monitor del sistema, la batería de
+  accesorios, el reproductor y el uso de IA. Sus paneles se abren junto a
+  la franja, más allá del Dock.
 - Con Docks en todas las pantallas, el Dock oculto por una app a pantalla
   completa ya no reaparece al hacer clic en una ventana de otra pantalla.
   Lo mismo con la ocultación inteligente, y el Dock se aparta de los

@@ -489,6 +489,11 @@ impl MenuBar {
             .max_by(|a, b| a.width().total_cmp(&b.width()))
             .filter(|span| span.width() >= px(120.0))
             .unwrap_or_default();
+        // Muelle-sj: opened from a strip's speaker, the slider hangs from
+        // the middle of the window, which then goes beside that speaker.
+        if island_only {
+            speaker = Some((width / 2.0, width / 2.0));
+        }
         let speaker_zone = speaker.filter(|_| look.panel == Some(Island::Volume));
         self.volume_row_span = Span::default();
         if let Some((left, right)) = speaker_zone
@@ -560,25 +565,42 @@ impl MenuBar {
         } else {
             height
         } as i32;
+        // Muelle-sj: a panel opened from a strip moves the whole window so
+        // that it opens beside the item.
+        let anchor = self
+            .strip_anchor
+            .filter(|_| island_only && self.panel_span.width() > 0.0);
+        let (origin_x, origin_y) = anchor.map_or((screen.left, screen.top), |anchor| {
+            super::strip::panel_origin(
+                anchor,
+                (self.panel_span.left, self.panel_span.right),
+                height + px(PANEL_GAP),
+                px(look.panel_height()),
+                px(PANEL_GAP),
+            )
+        });
         self.bounds = RECT {
-            bottom: screen.top + height as i32,
-            ..screen
+            left: origin_x,
+            top: origin_y,
+            right: origin_x + (screen.right - screen.left),
+            bottom: origin_y + height as i32,
         };
         let clickable_height = if self.panel_span.width() > 0.0 {
             panel_bottom
         } else {
             height
         };
-        let span = |left: f32, right: f32| (screen.left + left as i32, screen.left + right as i32);
+        let span = |left: f32, right: f32| (origin_x + left as i32, origin_x + right as i32);
         set_hit_zones(
             self.hwnd.0 as isize,
             Some(HitZones {
-                bar_top: screen.top,
-                bar_bottom: screen.top + height as i32,
+                bar_top: origin_y,
+                bar_bottom: origin_y + height as i32,
                 triggers: span(self.triggers_span.left, self.triggers_span.right),
                 panel: span(self.panel_span.left, self.panel_span.right),
-                panel_bottom: screen.top + clickable_height as i32,
+                panel_bottom: origin_y + clickable_height as i32,
                 speaker: span(speaker_left, speaker_right),
+                anchor: anchor.map_or_else(RECT::default, |anchor| anchor.item),
             }),
         );
         self.clip_to_island(height, clickable_height);
@@ -613,7 +635,7 @@ impl MenuBar {
                 CombineRgn(Some(region), Some(region), Some(part), RGN_OR);
                 let _ = DeleteObject(part.into());
             };
-            add(self.triggers_span, 0.0, bar_height);
+            // The island is on the strips: only the open panel shows.
             // With room for the panel's shadow.
             let shadow = (bar_height * 0.8).round();
             let panel = Span {
@@ -621,7 +643,7 @@ impl MenuBar {
                 right: self.panel_span.right + shadow,
             };
             if self.panel_span.width() > 0.0 {
-                add(panel, 0.0, panel_bottom + shadow);
+                add(panel, bar_height, panel_bottom + shadow);
             }
             if SetWindowRgn(self.hwnd, Some(region), true) == 0 {
                 let _ = DeleteObject(region.into());
@@ -762,15 +784,20 @@ impl MenuBar {
             right: last.right,
         };
         let geometry = IslandGeometry::new(self.triggers_span, 0.0, look);
+        // Muelle-sj: with only the panels here, the island itself is on the
+        // strips: it is laid out (the panels hang from it) but not shown.
+        let unseen = gfx.compositor.CreateContainerVisual()?;
+        let unseen = unseen.Children()?;
+        let compact_layers = if self.island_only { &unseen } else { layers };
         let (compact, compact_height, divider_inset) = match style {
             IslandStyle::Notch => (
-                island_surface(gfx, look, layers, geometry, bar_height)?,
+                island_surface(gfx, look, compact_layers, geometry, bar_height)?,
                 bar_height,
                 px(7.0),
             ),
             IslandStyle::Bubble => {
                 let (surface, pill_height) =
-                    bubble_surface(gfx, look, layers, geometry, bar_height)?;
+                    bubble_surface(gfx, look, compact_layers, geometry, bar_height)?;
                 (surface, pill_height, px(5.0))
             }
         };

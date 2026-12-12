@@ -294,7 +294,7 @@ impl App {
         self.dock_mirrors[index].slide.omega = self.config.dock_auto_hide_speed.omega();
         let edge = self.position_on(monitor.screen);
         let key = StageKey {
-            edge_gap: self.config.dock_edge_gap,
+            edge_gap: self.dock_edge_gap_on(monitor.screen),
             window_gap: self.config.dock_window_gap,
             screen: monitor.screen,
             edge,
@@ -388,15 +388,22 @@ impl App {
             (dock.width, dock.height)
         };
         let (dock_right, dock_bottom) = (dock_x + box_width, dock_y + box_height);
+        // Muelle-sj: a strip beside the dock keeps the edge; the dock's
+        // windows (and its hover) stop at it.
+        let band = if self.has_strip_on(screen) {
+            px(super::strips::STRIP_BAND as f32) as i32
+        } else {
+            0
+        };
         let zone = move |before: f32, inward: f32, after: f32, outward: f32| match edge {
             DockEdge::Bottom => RECT {
                 left: (dock_x - before) as i32,
                 top: (dock_y - inward) as i32,
                 right: (dock_right + after) as i32,
-                bottom: ((dock_bottom + outward) as i32).min(screen.bottom),
+                bottom: ((dock_bottom + outward) as i32).min(screen.bottom - band),
             },
             DockEdge::Left => RECT {
-                left: ((dock_x - outward) as i32).max(screen.left),
+                left: ((dock_x - outward) as i32).max(screen.left + band),
                 top: (dock_y - before) as i32,
                 right: (dock_right + inward) as i32,
                 bottom: (dock_bottom + after) as i32,
@@ -404,7 +411,7 @@ impl App {
             DockEdge::Right => RECT {
                 left: (dock_x - inward) as i32,
                 top: (dock_y - before) as i32,
-                right: ((dock_right + outward) as i32).min(screen.right),
+                right: ((dock_right + outward) as i32).min(screen.right - band),
                 bottom: (dock_bottom + after) as i32,
             },
         };
@@ -514,6 +521,9 @@ impl App {
             };
             appbar.reserve(side, screen, strip);
         }
+        // Muelle-sj: a dock built again (after a display or theme change)
+        // gets its strip back: the strips were synced while it had none.
+        self.sync_menu_bar_strips();
         Ok(())
     }
 

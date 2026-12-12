@@ -37,6 +37,20 @@ use super::{
     window::{ISLAND_HOOK_WINDOW, hit_zones, outside_click_proc},
 };
 
+/// Muelle-sj: whether `point` is in the box that holds both a strip's item
+/// (`anchor`) and the panel beside it (`panel` across, `rows` down), so the
+/// way from one to the other keeps the panel open. Not without an item.
+fn bridge_contains(anchor: RECT, panel: (i32, i32), rows: (i32, i32), point: POINT) -> bool {
+    if anchor.right <= anchor.left || anchor.bottom <= anchor.top {
+        return false;
+    }
+    let left = anchor.left.min(panel.0);
+    let right = anchor.right.max(panel.1);
+    let top = anchor.top.min(rows.0);
+    let bottom = anchor.bottom.max(rows.1);
+    point.x >= left && point.x < right && point.y >= top && point.y < bottom
+}
+
 impl MenuBar {
     /// The pointer reached the top edge or left the bar.
     pub fn hover(&mut self, gfx: &Gfx, inside: bool) -> Result<()> {
@@ -263,20 +277,33 @@ impl MenuBar {
         if self.held.is_some() {
             return Ok(());
         }
-        let within_bar = point.x >= self.bounds.left
+        // Muelle-sj: with only the panels, the bar's own row shows nothing.
+        let within_bar = !self.island_only
+            && point.x >= self.bounds.left
             && point.x < self.bounds.right
             && point.y >= self.bounds.top
             && point.y < self.bounds.bottom;
         // Include the gap between the island and its popup so crossing it
         // does not close the popup before the pointer reaches its controls.
+        let zones = hit_zones(self.hwnd.0 as isize);
         let within_panel = self.panel.is_some()
             && x >= self.panel_span.left
             && x < self.panel_span.right
             && point.y >= self.bounds.bottom
-            && point.y < hit_zones(self.hwnd.0 as isize).panel_bottom;
-        if (within_bar || within_panel) && self.hide_until.is_some() {
+            && point.y < zones.panel_bottom;
+        // Muelle-sj: likewise from a strip's item to the panel beside it.
+        let within_bridge = self.panel.is_some()
+            && self.island_only
+            && bridge_contains(
+                zones.anchor,
+                zones.panel,
+                (zones.bar_bottom, zones.panel_bottom),
+                point,
+            );
+        let inside = within_bar || within_panel || within_bridge;
+        if inside && self.hide_until.is_some() {
             self.hover(gfx, true)?;
-        } else if !within_bar && !within_panel {
+        } else if !inside {
             self.hover(gfx, false)?;
         }
         Ok(())
@@ -581,7 +608,7 @@ impl MenuBar {
         if bar_height <= 0 {
             return Ok(());
         }
-        let hidden = self.auto_hide && !self.revealed;
+        let hidden = self.auto_hide && !self.revealed && !self.island_only;
         if !self.visible || !self.auto_hide {
             self.hide_until = None;
             self.exit_animation = None;

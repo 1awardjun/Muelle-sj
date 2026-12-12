@@ -1,16 +1,16 @@
 //! Muelle-sj: the menu bar on the dock's line ("Menu bar with the dock").
 //!
 //! On a display whose dock is on the bottom, left or right edge, the bar's
-//! items can sit on the dock's edge instead of across the top: a strip as
-//! thick as the dock and its gaps, with the dock in its middle, the circle
-//! (and the app's name, across) before it and the status items after it.
-//! A side strip stacks them, centred in its column.
+//! items can sit on the dock's edge instead of across the top: a strip along
+//! the whole edge, the dock resting just inside it, the circle (and the
+//! app's name, across) at its start and every other item of the bar from
+//! its far end, the island's music player and AI usage included. A side
+//! strip stacks them, centred in its column.
 //!
 //! The strip draws what the primary bar reads (its `Look`), so it reads
-//! nothing itself. Its items open what the bar's open, except the bar's own
-//! popups (the volume slider, the music and usage islands), which hang
-//! under a bar at the top: the speaker opens Windows' quick settings here.
-//! It sits just under the dock's windows, so the dock stays on top of it.
+//! nothing itself. Its items open what the bar's open; the bar's own popups
+//! (the music and usage panels, the volume slider) open from the bar's
+//! window, moved beside the item (see `panel_origin`).
 
 use anyhow::Result;
 use muelle_config::MenuBarIcon;
@@ -42,14 +42,11 @@ use crate::{
 };
 
 use super::{
-    Action, HIT_SLOP, Look, MONITOR_FONT, MenuBar, SIDE_MARGIN, glyph, icon_side,
+    Action, HIT_SLOP, Island, Look, MONITOR_FONT, MenuBar, SIDE_MARGIN, glyph, icon_side,
     paint::{add_rounded_box, rgba},
     render::NAME_LIFT,
 };
 
-/// Room kept free on each side of the dock, in logical pixels: the dock's
-/// own hover area reaches a little past it.
-const DOCK_CLEARANCE: f32 = 20.0;
 /// How thick each item's capsule is, and the room between capsules, in
 /// logical pixels.
 const CAPSULE: f32 = 34.0;
@@ -67,6 +64,9 @@ pub struct StripSpec {
     /// Where the dock is along the edge, in screen pixels (x across the
     /// bottom, y down a side).
     pub dock: (i32, i32),
+    /// The dock's side toward the middle of the screen (y on the bottom, x
+    /// on a side): panels opened from the strip open past it.
+    pub inner: i32,
     pub scale: f32,
     /// Shown while the dock on this display is.
     pub visible: bool,
@@ -91,6 +91,70 @@ pub enum StripPress {
     },
     /// The input language menu.
     InputMenu { anchor: POINT, placement: Placement },
+    /// One of the bar's own panels (music, AI usage, volume), beside the
+    /// item: see `MenuBar::toggle_strip_panel`.
+    Panel(PanelRequest),
+}
+
+/// A panel of the bar asked for by a strip's item.
+pub struct PanelRequest {
+    pub(super) island: Island,
+    pub(super) anchor: StripAnchor,
+}
+
+/// The strip item a panel opens beside, on screen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct StripAnchor {
+    pub(super) edge: DockEdge,
+    /// The strip and the item on it.
+    pub(super) strip: RECT,
+    pub(super) item: RECT,
+    /// The dock's inner side (see `StripSpec::inner`).
+    pub(super) inner: i32,
+    /// The strip's display.
+    pub(super) screen: RECT,
+}
+
+/// Where the bar's window goes so that its panel, `span` across the window
+/// and `top` down it, `height` tall, opens beside `anchor`'s item: off the
+/// strip toward the middle of the screen, past the dock and `gap` from it,
+/// level with the item (centred on it across the bottom), and on the
+/// strip's display.
+pub(super) fn panel_origin(
+    anchor: StripAnchor,
+    span: (f32, f32),
+    top: f32,
+    height: f32,
+    gap: f32,
+) -> (i32, i32) {
+    let width = span.1 - span.0;
+    let screen = anchor.screen;
+    // Between `low` and `high`, `low` winning on a display too small.
+    let within = |value: f32, low: f32, high: f32| value.min(high).max(low);
+    let level = within(
+        anchor.item.top as f32,
+        screen.top as f32 + gap,
+        screen.bottom as f32 - gap - height,
+    );
+    let (left, panel_top) = match anchor.edge {
+        DockEdge::Bottom => (
+            within(
+                (anchor.item.left + anchor.item.right) as f32 / 2.0 - width / 2.0,
+                screen.left as f32 + gap,
+                screen.right as f32 - gap - width,
+            ),
+            anchor.strip.top.min(anchor.inner) as f32 - gap - height,
+        ),
+        DockEdge::Left => (anchor.strip.right.max(anchor.inner) as f32 + gap, level),
+        DockEdge::Right => (
+            anchor.strip.left.min(anchor.inner) as f32 - gap - width,
+            level,
+        ),
+    };
+    (
+        (left - span.0).round() as i32,
+        (panel_top - top).round() as i32,
+    )
 }
 
 /// The side of the strip toward the middle of the screen, where its menus
@@ -424,19 +488,6 @@ impl MenuBar {
             (spec.rect.bottom - spec.rect.top) as f32,
         );
         let across = spec.edge.is_vertical();
-        // The dock along the strip, in window pixels, kept clear.
-        let clear = px(DOCK_CLEARANCE);
-        let (dock_start, dock_end) = if across {
-            (
-                (spec.dock.0 - spec.rect.top) as f32 - clear,
-                (spec.dock.1 - spec.rect.top) as f32 + clear,
-            )
-        } else {
-            (
-                (spec.dock.0 - spec.rect.left) as f32 - clear,
-                (spec.dock.1 - spec.rect.left) as f32 + clear,
-            )
-        };
         let ink = if look.light { Ink::Dark } else { Ink::Light };
         let root = c.CreateContainerVisual()?;
         root.SetSize(Vector2::new(width, height))?;
@@ -647,10 +698,12 @@ impl MenuBar {
         }
         // The tray: the hidden-icons arrow first, so that where there is no
         // room for every icon the arrow is still there to reach them.
-        items.push((
-            vec![symbol(&[(glyph::HIDDEN_ICONS, 1.0)])?],
-            Action::HiddenIcons,
-        ));
+        let arrow = match spec.edge {
+            DockEdge::Bottom => glyph::CHEVRON_UP,
+            DockEdge::Left => glyph::CHEVRON_RIGHT,
+            DockEdge::Right => glyph::CHEVRON_LEFT,
+        };
+        items.push((vec![symbol(&[(arrow, 1.0)])?], Action::HiddenIcons));
         for icon in look.tray.icons().iter().rev() {
             let side = px(16.0);
             items.push((
@@ -662,8 +715,44 @@ impl MenuBar {
                 Action::TrayIcon(icon.id),
             ));
         }
-        // Peripheral batteries and the system monitor give way to the tray
-        // where a side strip is short.
+        // The island's two: the music player (the note, and across the
+        // bottom the song) and each AI's usage (its logo and reading).
+        if let Some(track) = &look.track {
+            let mut parts = vec![symbol(&[(glyph::MUSIC, 1.0)])?];
+            if !across {
+                parts.push(gfx.text_brush_fitted(
+                    super::island::track_title(track),
+                    scale,
+                    12.0,
+                    false,
+                    ink,
+                    px(150.0),
+                )?);
+            }
+            items.push((parts, Action::Music));
+        }
+        for (provider, usage, _) in super::island::island_providers(look) {
+            let logo = match crate::usage::logo(provider) {
+                Some(image) => {
+                    let side = px(16.0);
+                    LabelBrush {
+                        brush: gfx.icon_brush(image, side as u32)?,
+                        width: side,
+                        height: side,
+                    }
+                }
+                None => symbol(&[(glyph::USAGE, 1.0)])?,
+            };
+            let reading = gfx.text_brush_sized(
+                &usage.compact_text(),
+                scale,
+                if across { 10.0 } else { 11.5 },
+                true,
+                ink,
+            )?;
+            items.push((vec![logo, reading], Action::Usage));
+        }
+        // Peripheral batteries and the system monitor.
         items.extend(extras);
         if status.buttons.task_view {
             items.push((vec![symbol(&[(glyph::TASK_VIEW, 1.0)])?], Action::TaskView));
@@ -798,19 +887,15 @@ impl MenuBar {
             Ok((Vec::new(), at))
         };
         let length = if across { height } else { width };
-        // From the far end in to the dock, as on the bar; what does not fit
-        // goes on the other side of the dock, from it outward.
+        // From the far end toward the circle, as on the bar, along the whole
+        // edge: the dock rests beside the strip, not on it.
         let all: Vec<Run> = groups
             .iter()
             .enumerate()
             .map(|(g, group)| (g, 0, group.len()))
             .collect();
-        let (left, _) = lay(all, length - px(SIDE_MARGIN), dock_end)?;
-        let mut name_end = dock_start;
-        if !left.is_empty() {
-            let (_, stop) = lay(left, dock_start, start_end + gap)?;
-            name_end = stop + gap;
-        }
+        let (_, stop) = lay(all, length - px(SIDE_MARGIN), start_end + gap)?;
+        let name_end = stop + gap;
 
         // The app's name, across only, in a capsule of its own in what is
         // left before the dock.
@@ -870,7 +955,25 @@ impl MenuBar {
             y: at.y,
         };
         let placement = placement(strip.spec.edge);
+        let panel = |island: Island| {
+            Some(StripPress::Panel(PanelRequest {
+                island,
+                anchor: StripAnchor {
+                    edge: strip.spec.edge,
+                    strip: strip.spec.rect,
+                    item,
+                    inner: strip.spec.inner,
+                    screen: strip.spec.screen,
+                },
+            }))
+        };
         match action {
+            Action::Music => return panel(Island::Music),
+            Action::Usage => return panel(Island::Usage),
+            // The bar's volume slider, as its speaker opens; without an
+            // output device, Windows' sound page says why there is none.
+            Action::Sound if self.status.volume.is_some() => return panel(Island::Volume),
+            Action::Sound => launcher::open_sound_from(origin),
             Action::SystemMenu => {
                 return Some(StripPress::SystemMenu {
                     button: item,
@@ -890,7 +993,7 @@ impl MenuBar {
                 }
             }
             Action::AccessoryIndicator => {}
-            Action::QuickSettings | Action::Sound => launcher::open_quick_settings_from(origin),
+            Action::QuickSettings => launcher::open_quick_settings_from(origin),
             Action::Notifications => launcher::open_notifications_from(origin),
             Action::Clock => match &self.clock_target {
                 Some(target) if launcher::open_from(target, origin).is_ok() => {}
@@ -937,6 +1040,70 @@ mod tests {
             ("1:16".to_owned(), Some("PM".to_owned()))
         );
         assert_eq!(clock_lines(""), (String::new(), None));
+    }
+
+    #[test]
+    fn a_panel_opens_past_the_dock_beside_its_item_on_screen() {
+        let screen = RECT {
+            left: 0,
+            top: 0,
+            right: 2560,
+            bottom: 1440,
+        };
+        let right = StripAnchor {
+            edge: DockEdge::Right,
+            strip: RECT {
+                left: 2502,
+                ..screen
+            },
+            item: RECT {
+                left: 2502,
+                top: 700,
+                right: 2560,
+                bottom: 740,
+            },
+            inner: 2400,
+            screen,
+        };
+        // A 400 px panel at 100..500 in the window, 43 down it, 300 tall:
+        // its right side 8 px left of the dock, level with the item.
+        assert_eq!(
+            panel_origin(right, (100.0, 500.0), 43.0, 300.0, 8.0),
+            (2400 - 8 - 400 - 100, 700 - 43)
+        );
+        // Low on the screen it rises to stay on it.
+        let low = StripAnchor {
+            item: RECT {
+                top: 1400,
+                bottom: 1440,
+                ..right.item
+            },
+            ..right
+        };
+        assert_eq!(
+            panel_origin(low, (100.0, 500.0), 43.0, 300.0, 8.0).1,
+            1440 - 8 - 300 - 43
+        );
+        // Across the bottom: above the dock, centred on the item.
+        let bottom = StripAnchor {
+            edge: DockEdge::Bottom,
+            strip: RECT {
+                top: 1382,
+                ..screen
+            },
+            item: RECT {
+                left: 1000,
+                top: 1382,
+                right: 1040,
+                bottom: 1440,
+            },
+            inner: 1280,
+            screen,
+        };
+        assert_eq!(
+            panel_origin(bottom, (100.0, 500.0), 43.0, 300.0, 8.0),
+            (1020 - 200 - 100, 1280 - 8 - 300 - 43)
+        );
     }
 
     #[test]

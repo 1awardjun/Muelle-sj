@@ -207,6 +207,13 @@ pub(crate) mod glyph {
     pub const BLUETOOTH: char = '\u{E702}';
     /// The bell of the Windows 11 notification center ("Ringer").
     pub const NOTIFICATIONS: char = '\u{EA8F}';
+    /// Muelle-sj: the strip's music player and AI usage, and its hidden-icons
+    /// arrow pointing toward the middle of the screen, where they open.
+    pub const MUSIC: char = '\u{E8D6}';
+    pub const USAGE: char = '\u{E9D9}';
+    pub const CHEVRON_UP: char = '\u{E70E}';
+    pub const CHEVRON_LEFT: char = '\u{E76B}';
+    pub const CHEVRON_RIGHT: char = '\u{E76C}';
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -234,6 +241,10 @@ enum Action {
     Bluetooth,
     /// The system monitor: Task Manager, which lists what uses each.
     SystemMonitor,
+    /// Muelle-sj: on a strip, what the island shows on the bar: the music
+    /// player and AI usage, each opening its panel beside the strip.
+    Music,
+    Usage,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -745,11 +756,14 @@ pub struct MenuBar {
     /// Muelle-sj: the user turned the bar off on this display. The primary
     /// bar keeps running hidden, for the copies on the other displays.
     switched_off: bool,
-    /// Muelle-sj: "Menu bar with the dock" took everything else to the
-    /// strips beside the docks. The bar keeps only its island (the music
-    /// player, AI usage) at the top of the screen, on no band, takes clicks
-    /// only there and reserves nothing.
+    /// Muelle-sj: "Menu bar with the dock" took everything to the strips
+    /// beside the docks, the island's music player and AI usage included.
+    /// The bar keeps only their panels (and the volume slider), which open
+    /// beside the strip item that asked; it shows nothing else, takes no
+    /// other clicks, never hides and reserves nothing.
     island_only: bool,
+    /// The strip item the open panel was opened from, which it opens beside.
+    strip_anchor: Option<strip::StripAnchor>,
     /// Whether the bar hides now, until the pointer reaches the top edge:
     /// always with "Automatically hide", and with "Intelligent" while the
     /// window in front reaches under it (`covered`).

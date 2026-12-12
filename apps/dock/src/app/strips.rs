@@ -11,9 +11,10 @@ use crate::menubar::{StripPress, StripSpec};
 
 use super::{App, Outside, Stage, with_app_then};
 
-/// Room around the dock across the strip when the dock touches the edge,
-/// in logical pixels.
-const MIN_MARGIN: f32 = 4.0;
+/// How thick the strip is across the screen's edge, in logical pixels: a
+/// capsule and a little room either side. The dock rests this much further
+/// in, beside it.
+pub(super) const STRIP_BAND: u32 = 46;
 
 /// Where the strip for the dock of `stage` goes.
 fn spec_for(stage: &Stage, visible: bool, below: Option<(isize, isize)>) -> StripSpec {
@@ -24,13 +25,24 @@ fn spec_for(stage: &Stage, visible: bool, below: Option<(isize, isize)>) -> Stri
         height: stage.layout.height,
     });
     let screen = stage.key.screen;
-    let least = (MIN_MARGIN * stage.scale).round() as i32;
-    let (rect, dock) = strip_place(stage.key.edge, screen, body, least);
+    let band = (STRIP_BAND as f32 * stage.scale).round() as i32;
+    let rect = strip_place(stage.key.edge, screen, band);
+    let dock = if stage.key.edge.is_vertical() {
+        (body.top, body.bottom)
+    } else {
+        (body.left, body.right)
+    };
+    let inner = match stage.key.edge {
+        DockEdge::Bottom => body.top,
+        DockEdge::Left => body.right,
+        DockEdge::Right => body.left,
+    };
     StripSpec {
         screen,
         rect,
         edge: stage.key.edge,
         dock,
+        inner,
         scale: stage.scale,
         visible,
         below,
@@ -38,45 +50,49 @@ fn spec_for(stage: &Stage, visible: bool, below: Option<(isize, isize)>) -> Stri
     }
 }
 
-/// The strip on `screen` for a dock whose body is `body` on `edge`: as far
-/// out from the dock as the dock is from the edge (at least `least`), and
-/// where the dock is along it.
-fn strip_place(edge: DockEdge, screen: RECT, body: RECT, least: i32) -> (RECT, (i32, i32)) {
+/// The strip on `screen` along `edge`: the whole edge, `band` thick. The
+/// dock rests inside it (see `dock_edge_gap_on`).
+fn strip_place(edge: DockEdge, screen: RECT, band: i32) -> RECT {
     match edge {
-        DockEdge::Bottom => {
-            let margin = (screen.bottom - body.bottom).max(least);
-            (
-                RECT {
-                    top: body.top - margin,
-                    ..screen
-                },
-                (body.left, body.right),
-            )
-        }
-        DockEdge::Left => {
-            let margin = (body.left - screen.left).max(least);
-            (
-                RECT {
-                    right: body.right + margin,
-                    ..screen
-                },
-                (body.top, body.bottom),
-            )
-        }
-        DockEdge::Right => {
-            let margin = (screen.right - body.right).max(least);
-            (
-                RECT {
-                    left: body.left - margin,
-                    ..screen
-                },
-                (body.top, body.bottom),
-            )
-        }
+        DockEdge::Bottom => RECT {
+            top: screen.bottom - band,
+            ..screen
+        },
+        DockEdge::Left => RECT {
+            right: screen.left + band,
+            ..screen
+        },
+        DockEdge::Right => RECT {
+            left: screen.right - band,
+            ..screen
+        },
     }
 }
 
 impl App {
+    /// Whether the dock on `screen` has a strip beside it: "Menu bar with
+    /// the dock" on, and the bar shown on that display.
+    pub(super) fn has_strip_on(&self, screen: RECT) -> bool {
+        let config = &self.config;
+        config.menu_bar
+            && config.menu_bar_with_dock
+            && !super::visibility::menu_bar_off_screens(config).contains(&screen)
+            && (config.menu_bar_all_displays
+                || muelle_shell::system::primary_monitor().map(|monitor| monitor.screen)
+                    == Some(screen))
+    }
+
+    /// The dock's distance from the edge of `screen`, in logical pixels: the
+    /// user's, plus the strip's thickness where a strip takes the edge.
+    pub(super) fn dock_edge_gap_on(&self, screen: RECT) -> u32 {
+        self.config.dock_edge_gap
+            + if self.has_strip_on(screen) {
+                STRIP_BAND
+            } else {
+                0
+            }
+    }
+
     /// The strips, one per dock, while "Menu bar with the dock" is on.
     fn strip_specs(&self) -> Vec<StripSpec> {
         if !self.config.menu_bar || !self.config.menu_bar_with_dock {
@@ -143,8 +159,15 @@ pub fn menu_bar_strip_pressed(hwnd: isize, x: f32, y: f32, context: bool) {
         let Some(bar) = &mut app.menubar else {
             return Ok(None);
         };
+        let press = bar.strip_press(hwnd, x, y, context);
+        // A panel's own item toggles it, and closes any other first.
+        if let Some(StripPress::Panel(request)) = press {
+            bar.toggle_strip_panel(&gfx, request)?;
+            return Ok(None);
+        }
         bar.dismiss_panels(&gfx)?;
-        match bar.strip_press(hwnd, x, y, context) {
+        match press {
+            Some(StripPress::Panel(_)) | None => Ok(None),
             Some(StripPress::SystemMenu {
                 button,
                 anchor,
@@ -156,7 +179,6 @@ pub fn menu_bar_strip_pressed(hwnd: isize, x: f32, y: f32, context: bool) {
                 look: crate::appearance::menu_bar(),
                 placement,
             })),
-            None => Ok(None),
         }
     });
 }
@@ -166,51 +188,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_strip_runs_along_the_dock_edge_with_the_dock_inside() {
+    fn the_strip_takes_the_whole_dock_edge() {
         let screen = RECT {
             left: 0,
             top: 0,
             right: 1920,
             bottom: 1080,
         };
-        // 8 px off the bottom edge: 8 px above it too.
-        let bottom = RECT {
-            left: 700,
-            top: 1002,
-            right: 1220,
-            bottom: 1072,
-        };
         assert_eq!(
-            strip_place(DockEdge::Bottom, screen, bottom, 4),
-            (RECT { top: 994, ..screen }, (700, 1220))
-        );
-        // Touching the edge: the least room, on the far side.
-        let left = RECT {
-            left: 0,
-            top: 300,
-            right: 70,
-            bottom: 780,
-        };
-        assert_eq!(
-            strip_place(DockEdge::Left, screen, left, 4),
-            (
-                RECT {
-                    right: 74,
-                    ..screen
-                },
-                (300, 780)
-            )
-        );
-        let right = RECT {
-            left: 1840,
-            top: 300,
-            right: 1910,
-            bottom: 780,
-        };
-        assert_eq!(
-            strip_place(DockEdge::Right, screen, right, 4).0,
+            strip_place(DockEdge::Bottom, screen, 46),
             RECT {
-                left: 1830,
+                top: 1034,
+                ..screen
+            }
+        );
+        assert_eq!(
+            strip_place(DockEdge::Left, screen, 46),
+            RECT {
+                right: 46,
+                ..screen
+            }
+        );
+        assert_eq!(
+            strip_place(DockEdge::Right, screen, 46),
+            RECT {
+                left: 1874,
                 ..screen
             }
         );

@@ -155,6 +155,7 @@ impl MenuBar {
             wanted_visible: true,
             switched_off: false,
             island_only: false,
+            strip_anchor: None,
             auto_hide,
             hide_setting: auto_hide,
             smart: false,
@@ -383,7 +384,9 @@ impl MenuBar {
 
     /// A change of setting applies at once, without animation.
     pub(super) fn apply_hiding(&mut self) -> Result<()> {
-        self.auto_hide = self.hide_setting || (self.smart && self.covered);
+        // Muelle-sj: with only the panels here, opened from the strips, the
+        // bar never hides; the strips show and hide with their docks.
+        self.auto_hide = !self.island_only && (self.hide_setting || (self.smart && self.covered));
         self.revealed = false;
         self.hide_until = None;
         // The reserved strip may change even when hiding does not.
@@ -404,11 +407,40 @@ impl MenuBar {
             return Ok(());
         }
         self.island_only = on;
+        self.panel = None;
         // Drawn again from scratch, then placed (and its strip reserved or
-        // freed) for the new mode.
+        // freed, its hiding set) for the new mode.
         self.look = None;
         self.refresh(gfx)?;
-        self.place()
+        self.apply_hiding()
+    }
+
+    /// Muelle-sj: opens the panel a strip's item asked for beside it, or
+    /// closes it if it is already open from there.
+    pub fn toggle_strip_panel(
+        &mut self,
+        gfx: &Gfx,
+        request: super::strip::PanelRequest,
+    ) -> Result<()> {
+        let open_here = self.panel == Some(request.island)
+            && self
+                .strip_anchor
+                .is_some_and(|anchor| anchor.item == request.anchor.item);
+        self.dismiss_panels(gfx)?;
+        if open_here || !self.island_only {
+            return Ok(());
+        }
+        // A closing panel gives way to the new one at once.
+        self.cancel_panel_close();
+        self.panel_visual = None;
+        self.strip_anchor = Some(request.anchor);
+        self.panel = Some(request.island);
+        self.refresh(gfx)?;
+        self.place()?;
+        if request.island == Island::Music && self.mirror.is_none() {
+            self.focus_music();
+        }
+        Ok(())
     }
 
     /// Where the bar is on screen, shown or not.
@@ -654,7 +686,7 @@ impl MenuBar {
             return Ok(());
         }
         self.covered = covered;
-        if !self.smart || self.hide_setting {
+        if !self.smart || self.hide_setting || self.island_only {
             return Ok(());
         }
         if covered {

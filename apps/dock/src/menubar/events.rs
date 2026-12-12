@@ -377,7 +377,8 @@ impl MenuBar {
                     tray.invoke(id, false);
                 }
             }
-            Some(Action::AccessoryIndicator) => {}
+            // Strips only: the bar has its island for these.
+            Some(Action::AccessoryIndicator | Action::Music | Action::Usage) => {}
             // The dock opens it: it knows the apps that are running.
             Some(Action::SystemMenu) => {}
             Some(Action::QuickSettings) => launcher::open_quick_settings_from(origin),

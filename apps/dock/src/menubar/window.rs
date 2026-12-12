@@ -4,7 +4,7 @@
 use muelle_shell::launcher;
 use std::sync::atomic::{AtomicIsize, Ordering};
 use windows::Win32::{
-    Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
+    Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
     UI::{
         Input::KeyboardAndMouse::GetCapture,
         WindowsAndMessaging::{
@@ -42,6 +42,9 @@ pub(super) struct HitZones {
     pub(super) panel_bottom: i32,
     /// The speaker icon while its volume slider is open, else empty.
     pub(super) speaker: (i32, i32),
+    /// Muelle-sj: the strip item the popup was opened from, else empty: a
+    /// click on it closes the popup itself (see `toggle_strip_panel`).
+    pub(super) anchor: RECT,
 }
 
 impl HitZones {
@@ -50,8 +53,14 @@ impl HitZones {
         let within = |(left, right): (i32, i32)| point.x >= left && point.x < right;
         let in_bar = point.y >= self.bar_top && point.y < self.bar_bottom;
         let in_panel = point.y >= self.bar_bottom && point.y < self.panel_bottom;
+        let anchor = self.anchor;
+        let on_anchor = point.x >= anchor.left
+            && point.x < anchor.right
+            && point.y >= anchor.top
+            && point.y < anchor.bottom;
         (in_bar && (within(self.triggers) || within(self.speaker)))
             || (in_panel && within(self.panel))
+            || on_anchor
     }
 
     /// Whether the window lets the pointer through at `(x, y)`: below the

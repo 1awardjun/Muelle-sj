@@ -152,6 +152,7 @@ fn each_bar_keeps_its_own_popup_clicks() {
         panel: (650, 1250),
         panel_bottom: 400,
         speaker: (0, 0),
+        anchor: RECT::default(),
     };
     let monitor = HitZones {
         bar_top: 0,
@@ -160,6 +161,7 @@ fn each_bar_keeps_its_own_popup_clicks() {
         panel: (2600, 3100),
         panel_bottom: 330,
         speaker: (3600, 3620),
+        anchor: RECT::default(),
     };
     set_hit_zones(1, Some(laptop));
     set_hit_zones(2, Some(monitor));
