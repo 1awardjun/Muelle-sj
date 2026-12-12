@@ -650,20 +650,39 @@ impl MenuBar {
         let inner = px(10.0);
         let pad = px(9.0);
         let gap = px(CAPSULE_GAP);
-        let mut lay = |groups: &[Vec<(Vec<LabelBrush>, Action)>],
-                       from: f32,
-                       to: f32|
-         -> Result<(usize, f32)> {
+        type Item = (Vec<LabelBrush>, Action);
+        // How long a capsule of `group` is along the strip, and its content.
+        let measure = |group: &[Item]| -> (f32, f32) {
+            let content: f32 = group.iter().map(|(parts, _)| item_size(parts)).sum::<f32>()
+                + inner * group.len().saturating_sub(1) as f32;
+            // A lone icon sits in a circle.
+            ((content + pad * 2.0).max(thick), content)
+        };
+        // Lays the groups and returns what did not fit, and where the next
+        // would end. A group too long for what is left (the tray icons) is
+        // split: as many of its items as fit, the rest go on.
+        // A run of items: the group, and from which item to which.
+        type Run = (usize, usize, usize);
+        let mut lay = |runs: Vec<Run>, from: f32, to: f32| -> Result<(Vec<Run>, f32)> {
             let mut at = from;
-            for (count, group) in groups.iter().enumerate() {
-                let content: f32 = group.iter().map(|(parts, _)| item_size(parts)).sum::<f32>()
-                    + inner * group.len().saturating_sub(1) as f32;
-                // A lone icon sits in a circle.
-                let size = (content + pad * 2.0).max(thick);
-                let start = at - size;
-                if start < to {
-                    return Ok((count, at));
+            let mut queue = std::collections::VecDeque::from(runs);
+            while let Some((g, first, end)) = queue.pop_front() {
+                let whole = &groups[g][first..end];
+                let mut group = whole;
+                if at - measure(group).0 < to {
+                    let fits = (1..group.len())
+                        .rev()
+                        .find(|&k| at - measure(&group[..k]).0 >= to)
+                        .unwrap_or(0);
+                    if fits == 0 {
+                        queue.push_front((g, first, end));
+                        return Ok((queue.into(), at));
+                    }
+                    group = &whole[..fits];
+                    queue.push_front((g, first + fits, end));
                 }
+                let (size, content) = measure(group);
+                let start = at - size;
                 let widest = group
                     .iter()
                     .flat_map(|(parts, _)| parts.iter())
@@ -717,15 +736,20 @@ impl MenuBar {
                 }
                 at = start - gap;
             }
-            Ok((groups.len(), at))
+            Ok((Vec::new(), at))
         };
         let length = if across { height } else { width };
         // From the far end in to the dock, as on the bar; what does not fit
         // goes on the other side of the dock, from it outward.
-        let (fitted, _) = lay(&groups, length - px(SIDE_MARGIN), dock_end)?;
+        let all: Vec<Run> = groups
+            .iter()
+            .enumerate()
+            .map(|(g, group)| (g, 0, group.len()))
+            .collect();
+        let (left, _) = lay(all, length - px(SIDE_MARGIN), dock_end)?;
         let mut name_end = dock_start;
-        if fitted < groups.len() {
-            let (_, stop) = lay(&groups[fitted..], dock_start, start_end + gap)?;
+        if !left.is_empty() {
+            let (_, stop) = lay(left, dock_start, start_end + gap)?;
             name_end = stop + gap;
         }
 

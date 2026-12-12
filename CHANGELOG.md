@@ -34,8 +34,15 @@ copia la sección de la versión que se publica a la release de GitHub.
   toward the middle of the screen. There is no band behind the items: each
   sits on a rounded capsule of its own, and the room between them shows
   and takes clicks for the desktop.
+  Tray icons that do not all fit on one side of the Dock go on as many as
+  fit, then on the other side, instead of all disappearing.
 - With Docks on all displays, a Dock hidden for a full-screen app on one
   display no longer comes back when a window on another display is clicked.
+  The same for intelligent hiding: while the user works on another display,
+  a Dock stays away as long as any app window there reaches into it.
+- With Docks on all displays and intelligent hiding, a Dock makes way for a
+  Windows flyout (the clock's notification center, quick settings) that
+  opens over it, and comes back when it closes.
 - The README is in Korean; the English one is `README.en.md`.
 - Update checks and automatic installs are off in this fork, since they
   would install the original Muelle.
@@ -55,6 +62,9 @@ copia la sección de la versión que se publica a la release de GitHub.
   cada uno en su propia cápsula redondeada, sin franja detrás.
 - Con Docks en todas las pantallas, el Dock oculto por una app a pantalla
   completa ya no reaparece al hacer clic en una ventana de otra pantalla.
+  Lo mismo con la ocultación inteligente, y el Dock se aparta de los
+  paneles de Windows (centro de notificaciones, configuración rápida) que
+  se abren sobre él.
 - La búsqueda e instalación de actualizaciones están desactivadas en este fork,
   porque instalarían el Muelle original.
 

@@ -619,6 +619,52 @@ fn top_window_is_fullscreen(screen: RECT) -> bool {
     false
 }
 
+/// Muelle-sj: where a Windows flyout (the notification center, quick
+/// settings, Start, Search) shows, when `hwnd` is one on screen.
+#[must_use]
+pub fn shell_flyout_rect(hwnd: isize) -> Option<RECT> {
+    let window = HWND(hwnd as *mut _);
+    // SAFETY: Read-only queries; calls on a destroyed window fail harmlessly.
+    unsafe {
+        if window.is_invalid()
+            || !IsWindowVisible(window).as_bool()
+            || IsIconic(window).as_bool()
+            || is_cloaked(window)
+        {
+            return None;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(window, Some(&mut pid));
+        if !process_image(pid).is_some_and(|image| is_shell_overlay_host(&image)) {
+            return None;
+        }
+    }
+    visible_rect(hwnd)
+}
+
+/// Muelle-sj: the windows on screen, front to back: visible, not minimized
+/// and not cloaked (another virtual desktop). Callers pick the apps they
+/// track from it, to tell which app is on top on each display.
+#[must_use]
+pub fn windows_front_to_back() -> Vec<isize> {
+    let mut all = Vec::new();
+    // SAFETY: Read-only queries walking the z-order, bounded in case windows
+    // are reordered meanwhile.
+    unsafe {
+        let mut next = GetTopWindow(None).ok();
+        for _ in 0..2048 {
+            let Some(hwnd) = next.filter(|hwnd| !hwnd.is_invalid()) else {
+                break;
+            };
+            next = GetWindow(hwnd, GW_HWNDNEXT).ok();
+            if IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool() && !is_cloaked(hwnd) {
+                all.push(hwnd.0 as isize);
+            }
+        }
+    }
+    all
+}
+
 fn overlaps(window: RECT, screen: RECT) -> bool {
     window.left < screen.right
         && window.right > screen.left

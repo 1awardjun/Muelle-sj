@@ -60,11 +60,47 @@ fn app_overlap(display: RECT, dock: RECT, front: Option<RECT>) -> Option<bool> {
     }
 }
 
-/// Muelle-sj: whether the app in front, showing `front`, reaches into a dock
-/// that has a display of its own. An app on another display cannot, so it
-/// leaves this dock shown.
-fn own_display_overlap(dock: RECT, front: Option<RECT>) -> Option<bool> {
-    Some(front.is_some_and(|rect| rects_overlap(dock, rect)))
+/// Muelle-sj: what the window in front says about the dock on one display,
+/// when there is a dock on every display.
+#[derive(Clone, Copy)]
+enum Front {
+    /// A tracked app, showing this much of itself.
+    App(Option<RECT>),
+    /// The desktop, clicked at this point.
+    Desktop(POINT),
+    /// Anything else (a shell flyout, a launcher): it comes and goes over
+    /// the apps, so it changes nothing, unless it is a Windows flyout
+    /// showing over the dock (here), which the dock makes way for.
+    Other(Option<RECT>),
+}
+
+/// Muelle-sj: whether intelligent hiding keeps away the `dock` on `screen`.
+/// The app in front decides when it is on that display. When the user
+/// works on another display, the dock stays away while any app window there
+/// reaches into it (`under`): clicking a window or the desktop elsewhere
+/// used to bring this dock back over an app still covering it.
+fn display_covered(
+    screen: RECT,
+    dock: RECT,
+    front: Front,
+    under: Option<bool>,
+    was_hidden: bool,
+) -> bool {
+    match front {
+        Front::App(Some(rect)) if rects_overlap(screen, rect) => rects_overlap(dock, rect),
+        Front::Desktop(point) if point_in(screen, point) => false,
+        // The clock's notification center or quick settings opened from the
+        // menu bar beside the dock lands on the dock: it steps aside.
+        Front::Other(Some(flyout)) if rects_overlap(dock, flyout) => true,
+        // Over an app still covering the dock, it stays away; once the
+        // flyout that pushed it away closes, nothing keeps it there.
+        Front::Other(_) => was_hidden && under.unwrap_or(true),
+        _ => under.unwrap_or(false),
+    }
+}
+
+fn point_in(rect: RECT, point: POINT) -> bool {
+    point.x >= rect.left && point.x < rect.right && point.y >= rect.top && point.y < rect.bottom
 }
 
 /// The display the dock was brought to, if it is still connected exactly as
@@ -651,19 +687,22 @@ impl App {
                 // What shows of it: its invisible resize borders reaching
                 // into the dock must not hide it.
                 let front_rect = tracker::visible_rect(front);
+                if self.config.dock_all_displays {
+                    // Muelle-sj: with a dock on every display, what is on
+                    // top on this display decides.
+                    return display_covered(
+                        stage.key.screen,
+                        dock,
+                        self.smart_front(),
+                        Some(self.app_over(dock)),
+                        self.smart_hidden,
+                    );
+                }
                 let app_overlap = self
                     .windows
                     .iter()
                     .any(|window| window.hwnd == front)
-                    .then(|| {
-                        if self.config.dock_all_displays {
-                            // Muelle-sj: with a dock on every display, an app
-                            // on another display is that display's business.
-                            own_display_overlap(dock, front_rect)
-                        } else {
-                            app_overlap(stage.key.screen, dock, front_rect)
-                        }
-                    })
+                    .then(|| app_overlap(stage.key.screen, dock, front_rect))
                     .flatten();
                 smart_covered(
                     app_overlap,
@@ -683,6 +722,30 @@ impl App {
         Ok(())
     }
 
+    /// Muelle-sj: the window in front, as intelligent hiding reads it.
+    fn smart_front(&self) -> Front {
+        let front = tracker::foreground_window();
+        if self.windows.iter().any(|window| window.hwnd == front) {
+            Front::App(tracker::visible_rect(front))
+        } else if tracker::is_wallpaper(HWND(front as *mut _)) {
+            let mut point = POINT::default();
+            // SAFETY: Writes the cursor position to a stack value.
+            let _ = unsafe { GetCursorPos(&mut point) };
+            Front::Desktop(point)
+        } else {
+            Front::Other(tracker::shell_flyout_rect(front))
+        }
+    }
+
+    /// Muelle-sj: whether any app window on screen reaches into `dock`.
+    fn app_over(&self, dock: RECT) -> bool {
+        tracker::windows_front_to_back()
+            .into_iter()
+            .filter(|hwnd| self.windows.iter().any(|window| window.hwnd == *hwnd))
+            .filter_map(tracker::visible_rect)
+            .any(|rect| rects_overlap(dock, rect))
+    }
+
     /// Muelle-sj: intelligent hiding for the docks on the other displays,
     /// each judged against the app in front on its own display. Returns
     /// whether any of them changed.
@@ -691,24 +754,34 @@ impl App {
             return false;
         }
         let judged = !self.config.auto_hide && self.config.smart_hide;
-        let front = tracker::foreground_window();
-        let is_app = self.windows.iter().any(|window| window.hwnd == front);
-        let front_rect = is_app.then(|| tracker::visible_rect(front)).flatten();
-        let desktop = tracker::is_wallpaper(HWND(front as *mut _));
-        let mut changed = false;
-        for mirror in &mut self.dock_mirrors {
-            let covered = judged
-                && mirror.stage.as_ref().is_some_and(|stage| {
-                    let dock = stage.screen_rect(Rect {
+        let front = if judged {
+            self.smart_front()
+        } else {
+            Front::Other(None)
+        };
+        let docks: Vec<Option<RECT>> = self
+            .dock_mirrors
+            .iter()
+            .map(|mirror| {
+                mirror.stage.as_ref().map(|stage| {
+                    stage.screen_rect(Rect {
                         x: 0.0,
                         y: 0.0,
                         width: stage.layout.width,
                         height: stage.layout.height,
-                    });
-                    let overlap = is_app
-                        .then(|| own_display_overlap(dock, front_rect))
-                        .flatten();
-                    smart_covered(overlap, desktop, mirror.smart_hidden)
+                    })
+                })
+            })
+            .collect();
+        let under: Vec<Option<bool>> = docks
+            .iter()
+            .map(|dock| dock.filter(|_| judged).map(|dock| self.app_over(dock)))
+            .collect();
+        let mut changed = false;
+        for ((mirror, dock), under) in self.dock_mirrors.iter_mut().zip(docks).zip(under) {
+            let covered = judged
+                && dock.is_some_and(|dock| {
+                    display_covered(mirror.screen, dock, front, under, mirror.smart_hidden)
                 });
             if covered != mirror.smart_hidden {
                 mirror.smart_hidden = covered;
@@ -897,13 +970,49 @@ mod display_tests {
             right: 2048,
             bottom: 1112,
         };
-        assert_eq!(own_display_overlap(dock, Some(over)), Some(true));
-        assert_eq!(own_display_overlap(dock, Some(beside)), Some(false));
-        assert_eq!(own_display_overlap(dock, Some(elsewhere)), Some(false));
-        assert_eq!(own_display_overlap(dock, None), Some(false));
+        let left_display = RECT {
+            left: -1920,
+            top: 0,
+            right: 0,
+            bottom: 1080,
+        };
+        let covered = |front, top| display_covered(left_display, dock, front, top, false);
+        // In front here: that app decides, whatever is under it.
+        assert!(covered(Front::App(Some(over)), Some(false)));
+        assert!(!covered(Front::App(Some(beside)), Some(true)));
+        // In front on another display: any app here over the dock keeps it
+        // away.
+        assert!(!covered(Front::App(Some(elsewhere)), Some(false)));
+        assert!(covered(Front::App(Some(elsewhere)), Some(true)));
+        // The desktop clicked here shows the dock; elsewhere it does not.
+        assert!(!covered(
+            Front::Desktop(POINT { x: -900, y: 500 }),
+            Some(true)
+        ));
+        assert!(covered(
+            Front::Desktop(POINT { x: 900, y: 500 }),
+            Some(true)
+        ));
+        // A flyout keeps the dock as it was, unless it lands on the dock.
+        assert!(display_covered(
+            left_display,
+            dock,
+            Front::Other(None),
+            Some(true),
+            true
+        ));
+        // Nothing under it any more: the flyout that pushed it away closed.
+        assert!(!display_covered(
+            left_display,
+            dock,
+            Front::Other(None),
+            Some(false),
+            true
+        ));
+        assert!(!covered(Front::Other(Some(beside)), Some(false)));
+        assert!(covered(Front::Other(Some(over)), Some(false)));
         // Unlike the single dock, which leaves for the display in use.
-        let left_display = over;
-        assert_eq!(app_overlap(left_display, dock, Some(elsewhere)), Some(true));
+        assert_eq!(app_overlap(over, dock, Some(elsewhere)), Some(true));
     }
 
     #[test]
