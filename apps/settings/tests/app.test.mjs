@@ -478,11 +478,11 @@ test("retired Windows status-item overrides expose no controls and create no sav
     try {
       const controls = [...elements(view.body())].filter((node) => "checked" in node.props);
       assert.deepEqual(controls.map((node) => node.props.label), [texts[language].menuBarShow,
+        texts[language].menuBarWithDock,
         texts[language].menuBarMusic, texts[language].aiUsage,
         texts[language].accessoryBattery, texts[language].menuBarSystemMonitor,
         texts[language].menuBarNotifications, texts[language].menuBarAllDisplays,
         texts[language].menuBarDimInactive, texts[language].trayShowAll,
-        texts[language].menuBarWithDock,
         texts[language].islandHoverExpand, texts[language].musicVisualizer,
         texts[language].menuBarLocalMusic,
         texts[language].menuBarCircle, texts[language].menuBarCircleMenu]);
@@ -491,6 +491,16 @@ test("retired Windows status-item overrides expose no controls and create no sav
       assert.deepEqual(view.calls, []);
       assert.equal(await view.close(), false);
     } finally { unmount(); }
+  }
+});
+
+test("Muelle-sj: with the menu bar on the dock's line, the rows say what they then do", () => {
+  for (const language of Object.keys(texts)) {
+    const merged = renderToStaticMarkup(fixture("menubar", { language, menuBar: true, menuBarWithDock: true }).body());
+    const plain = renderToStaticMarkup(fixture("menubar", { language, menuBar: true, menuBarWithDock: false }).body());
+    const escape = (text) => text.replaceAll("&", "&amp;").replaceAll("'", "&#x27;").replaceAll('"', "&quot;");
+    assert.ok(merged.includes(escape(texts[language].menuBarWithDockHidingHint)), language);
+    assert.ok(!plain.includes(escape(texts[language].menuBarWithDockHidingHint)), language);
   }
 });
 

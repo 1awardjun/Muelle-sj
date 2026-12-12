@@ -30,6 +30,9 @@
 >   across the top, the dock in the middle: the circle and app name before it,
 >   the clock, status and tray icons after it. Side docks stack them in a
 >   column with a short clock. Menus from it open toward the screen's middle.
+>   The system monitor and accessory batteries show there too. The music
+>   player and AI usage stay at the top centre of the main display, on no
+>   band, and the menu bar's hiding mode applies to them.
 > - Stored as `dockPositionByDisplay` in `%APPDATA%\Muelle\config.json`, keyed
 >   by display identity, so it follows the monitor when the arrangement changes.
 > - Automatic updates are switched off in this fork: Muelle's updater would

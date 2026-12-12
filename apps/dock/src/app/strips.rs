@@ -34,6 +34,7 @@ fn spec_for(stage: &Stage, visible: bool, below: Option<(isize, isize)>) -> Stri
         scale: stage.scale,
         visible,
         below,
+        dimmed: false,
     }
 }
 
@@ -93,13 +94,22 @@ impl App {
                 specs.push(spec_for(stage, shown, below(mirror.visual, mirror.input)));
             }
         }
-        // One per display: the first dock on it.
+        // One per display: the first dock on it. Not on a display the user
+        // turned the menu bar off on, and only on the primary display while
+        // "Show on all displays" is off, as for the bar.
+        let user_off = super::visibility::menu_bar_off_screens(&self.config);
+        let primary = muelle_shell::system::primary_monitor().map(|monitor| monitor.screen);
+        let all = self.config.menu_bar_all_displays;
         let mut seen = Vec::new();
         specs.retain(|spec| {
             let new = !seen.contains(&spec.screen);
             seen.push(spec.screen);
-            new
+            new && !user_off.contains(&spec.screen) && (all || Some(spec.screen) == primary)
         });
+        // Dimmed on the displays the user is not working on, if chosen.
+        for spec in &mut specs {
+            spec.dimmed = super::visibility::menu_bar_dimmed_on(self.followed_display, spec.screen);
+        }
         specs
     }
 

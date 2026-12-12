@@ -587,10 +587,13 @@ impl MenuBar {
             self.exit_animation = None;
         }
         let on_screen = self.visible && (!hidden || self.hide_until.is_some());
+        // Muelle-sj: with only the island here, the readings show on the
+        // strips beside the docks, which do not hide with the bar.
+        let read = self.visible && (!hidden || self.island_only);
         if let Some(monitor) = &self.accessories {
-            monitor.set_visible(on_screen && !hidden);
+            monitor.set_visible(read);
         }
-        self.sync_monitor(self.visible && !hidden);
+        self.sync_monitor(read);
         if !on_screen {
             // Keep the hidden tree transparent. Restoring opacity here races
             // HWND hiding and flashes its last opaque frame on the next show.

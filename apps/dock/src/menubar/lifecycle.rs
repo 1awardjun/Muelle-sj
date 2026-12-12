@@ -154,6 +154,7 @@ impl MenuBar {
             visible: true,
             wanted_visible: true,
             switched_off: false,
+            island_only: false,
             auto_hide,
             hide_setting: auto_hide,
             smart: false,
@@ -393,7 +394,21 @@ impl MenuBar {
     /// are maximized below it: only while it neither auto-hides nor hides
     /// intelligently.
     pub(super) fn reserves(&self) -> bool {
-        !self.switched_off && !self.hide_setting && !self.smart
+        !self.switched_off && !self.hide_setting && !self.smart && !self.island_only
+    }
+
+    /// Muelle-sj: keeps only the island on the bar, or the whole bar again
+    /// (see `island_only`).
+    pub fn set_island_only(&mut self, gfx: &Gfx, on: bool) -> Result<()> {
+        if self.island_only == on {
+            return Ok(());
+        }
+        self.island_only = on;
+        // Drawn again from scratch, then placed (and its strip reserved or
+        // freed) for the new mode.
+        self.look = None;
+        self.refresh(gfx)?;
+        self.place()
     }
 
     /// Where the bar is on screen, shown or not.
@@ -779,7 +794,10 @@ impl MenuBar {
     }
 
     pub fn accessories_changed(&mut self, gfx: &Gfx) -> Result<()> {
-        if self.accessories_enabled && self.visible && (!self.auto_hide || self.revealed) {
+        if self.accessories_enabled
+            && self.visible
+            && (!self.auto_hide || self.revealed || self.island_only)
+        {
             self.refresh(gfx)?;
         }
         Ok(())
@@ -796,7 +814,7 @@ impl MenuBar {
         self.accessories = accessories::Monitor::new(
             self.hwnd.0 as isize,
             ACCESSORIES_CHANGED,
-            self.visible && (!self.auto_hide || self.revealed),
+            self.visible && (!self.auto_hide || self.revealed || self.island_only),
         )
         .inspect_err(|error| eprintln!("muelle: accesorios: {error:#}"))
         .ok();

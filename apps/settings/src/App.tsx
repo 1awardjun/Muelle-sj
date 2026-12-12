@@ -840,7 +840,9 @@ export function App() {
               </Card>
             </>
           ) : section === "menubar" ? (
-            <>
+            (() => {
+              const withDock = config.menuBarWithDock ?? false;
+              return <>
               <Card>
                 <Row icon={<SettingIcon name="menu" />} label={t.menuBarShow} hint={t.menuBarHint}>
                   <Toggle
@@ -849,7 +851,15 @@ export function App() {
                     onChange={(menuBar) => update({ menuBar })}
                   />
                 </Row>
-                <SubRow label={t.menuBarHidingMode} stacked open={config.menuBar}>
+                {/* Muelle-sj: a mode that changes what the rows below do, so first. */}
+                <SubRow label={t.menuBarWithDock} hint={t.menuBarWithDockHint} open={config.menuBar}>
+                  <Toggle
+                    label={t.menuBarWithDock}
+                    checked={withDock}
+                    onChange={(menuBarWithDock) => update({ menuBarWithDock })}
+                  />
+                </SubRow>
+                <SubRow label={t.menuBarHidingMode} hint={withDock ? t.menuBarWithDockHidingHint : undefined} stacked open={config.menuBar}>
                   <VisualChoices<DockHidingMode>
                     label={t.menuBarHidingMode}
                     hideLabel
@@ -886,14 +896,7 @@ export function App() {
                     onChange={(trayShowAll) => update({ trayShowAll })}
                   />
                 </SubRow>
-                <SubRow label={t.menuBarWithDock} hint={t.menuBarWithDockHint} open={config.menuBar}>
-                  <Toggle
-                    label={t.menuBarWithDock}
-                    checked={config.menuBarWithDock ?? false}
-                    onChange={(menuBarWithDock) => update({ menuBarWithDock })}
-                  />
-                </SubRow>
-                <SubRow label={t.menuBarByDisplay} hint={t.menuBarByDisplayHint} open={config.menuBar && (config.menuBarAllDisplays ?? true) && displays.length > 1}>
+                <SubRow label={t.menuBarByDisplay} hint={withDock ? `${t.menuBarByDisplayHint} ${t.menuBarWithDockByDisplayHint}` : t.menuBarByDisplayHint} open={config.menuBar && (config.menuBarAllDisplays ?? true) && displays.length > 1}>
                   <div className="display-positions">
                     {displays.map((display, index) => {
                       const off = config.menuBarOffDisplays ?? [];
@@ -1047,7 +1050,8 @@ export function App() {
                   </Card>
                 </>
               ) : null}
-            </>
+            </>;
+            })()
           ) : section === "search" ? (
             <SearchSection
               t={t}

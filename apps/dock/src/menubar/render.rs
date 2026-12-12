@@ -171,7 +171,8 @@ impl MenuBar {
             glass: look.glass,
         })
         .fills(gfx)?;
-        for brush in &fills {
+        // Muelle-sj: with only the island, no band behind it.
+        for brush in fills.iter().filter(|_| !self.island_only) {
             let fill = c.CreateSpriteVisual()?;
             fill.SetSize(Vector2 {
                 X: width,
@@ -208,7 +209,9 @@ impl MenuBar {
         // The right edge of the icon, while it shows.
         let mut icon_end = None;
         self.icon_center = None;
-        if look.widgets.circle {
+        // Muelle-sj: these live on the strips beside the docks then.
+        let island_only = self.island_only;
+        if look.widgets.circle && !island_only {
             let shown = if look.widgets.icon == MenuBarIcon::Custom && self.picture.is_none() {
                 MenuBarIcon::Ring
             } else {
@@ -246,7 +249,7 @@ impl MenuBar {
                 left_end += px(CIRCLE_GAP);
             }
         }
-        if !look.app_name.is_empty() {
+        if !look.app_name.is_empty() && !island_only {
             let name = gfx.text_brush_fitted(
                 &look.app_name,
                 scale,
@@ -264,7 +267,7 @@ impl MenuBar {
             left_end += name.width;
         }
 
-        if let Some(lines) = &look.monitor {
+        if let Some(lines) = look.monitor.as_ref().filter(|_| !island_only) {
             let brushes = lines
                 .iter()
                 .map(|line| gfx.text_brush_sized(line, scale, MONITOR_FONT, false, ink))
@@ -421,6 +424,9 @@ impl MenuBar {
         if status.buttons.widgets {
             items.push((symbol(&[(glyph::WIDGETS, 1.0)])?, Action::Widgets));
         }
+        if island_only {
+            items.clear();
+        }
         let mut speaker = None;
         for (index, (item, action)) in items.iter().enumerate() {
             let zone_right = right;
@@ -575,7 +581,52 @@ impl MenuBar {
                 speaker: span(speaker_left, speaker_right),
             }),
         );
+        self.clip_to_island(height, clickable_height);
         self.place()
+    }
+
+    /// Muelle-sj: with only the island, the window shows and takes clicks
+    /// only on it and its open panel; the rest of the top of the screen is
+    /// left to the windows under it. The whole window otherwise.
+    fn clip_to_island(&self, bar_height: f32, panel_bottom: f32) {
+        use windows::Win32::Graphics::Gdi::{
+            CombineRgn, CreateRectRgn, DeleteObject, RGN_OR, SetWindowRgn,
+        };
+        // SAFETY: Regions made here; the one given to the window becomes
+        // the system's, the others are deleted.
+        unsafe {
+            if !self.island_only {
+                SetWindowRgn(self.hwnd, None, true);
+                return;
+            }
+            let region = CreateRectRgn(0, 0, 0, 0);
+            let add = |span: Span, top: f32, bottom: f32| {
+                if span.width() <= 0.0 || bottom <= top {
+                    return;
+                }
+                let part = CreateRectRgn(
+                    span.left.floor() as i32,
+                    top as i32,
+                    span.right.ceil() as i32,
+                    bottom.ceil() as i32,
+                );
+                CombineRgn(Some(region), Some(region), Some(part), RGN_OR);
+                let _ = DeleteObject(part.into());
+            };
+            add(self.triggers_span, 0.0, bar_height);
+            // With room for the panel's shadow.
+            let shadow = (bar_height * 0.8).round();
+            let panel = Span {
+                left: self.panel_span.left - shadow,
+                right: self.panel_span.right + shadow,
+            };
+            if self.panel_span.width() > 0.0 {
+                add(panel, 0.0, panel_bottom + shadow);
+            }
+            if SetWindowRgn(self.hwnd, Some(region), true) == 0 {
+                let _ = DeleteObject(region.into());
+            }
+        }
     }
 
     #[expect(
@@ -687,9 +738,24 @@ impl MenuBar {
                 look.active_providers.count(),
             ),
         };
-        let [(_, music), (_, usage)] = triggers;
+        let [(_, mut music), (_, mut usage)] = triggers;
         let (Some(first), Some(last)) = (music.or(usage), usage.or(music)) else {
             return Ok(());
+        };
+        // Muelle-sj: alone at the top of the screen, the bubble goes in the
+        // middle rather than at the end, beside the status items it leans on
+        // in the full bar.
+        let (first, last) = if self.island_only && style == IslandStyle::Bubble {
+            let shift = (width / 2.0 - (last.right - first.left) / 2.0 - first.left).round();
+            let moved = |span: Span| Span {
+                left: span.left + shift,
+                right: span.right + shift,
+            };
+            music = music.map(moved);
+            usage = usage.map(moved);
+            (moved(first), moved(last))
+        } else {
+            (first, last)
         };
         self.triggers_span = Span {
             left: first.left,
@@ -724,7 +790,7 @@ impl MenuBar {
             )?;
         }
         let providers = island_providers(look);
-        for (kind, span) in triggers {
+        for (kind, span) in [(triggers[0].0, music), (triggers[1].0, usage)] {
             let Some(span) = span else {
                 continue;
             };

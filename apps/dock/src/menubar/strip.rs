@@ -42,7 +42,7 @@ use crate::{
 };
 
 use super::{
-    Action, HIT_SLOP, Look, MenuBar, SIDE_MARGIN, glyph, icon_side,
+    Action, HIT_SLOP, Look, MONITOR_FONT, MenuBar, SIDE_MARGIN, glyph, icon_side,
     paint::{add_rounded_box, rgba},
     render::NAME_LIFT,
 };
@@ -73,7 +73,12 @@ pub struct StripSpec {
     /// The dock's two windows on this display (drawing and input), for the
     /// strip to stay under both.
     pub below: Option<(isize, isize)>,
+    /// "Dim the menu bar on other displays": the user works on another one.
+    pub dimmed: bool,
 }
+
+/// How opaque a dimmed strip is, as the bar's copies on other displays.
+const DIMMED_OPACITY: f32 = 0.5;
 
 /// What a press on a strip needs of the dock: a menu, from `anchor`, on the
 /// `placement` side of it.
@@ -113,8 +118,8 @@ pub(super) struct Strip {
     capsules: Vec<[f32; 4]>,
 }
 
-/// Whether a strip shows, where, and under which dock windows.
-type Placed = (bool, RECT, Option<(isize, isize)>);
+/// Whether a strip shows, where, under which dock windows, and dimmed.
+type Placed = (bool, RECT, Option<(isize, isize)>, bool);
 
 impl Drop for Strip {
     fn drop(&mut self) {
@@ -229,11 +234,13 @@ impl Strip {
     /// Puts the window where the spec says, under the dock, shown or not.
     fn place(&mut self) -> Result<()> {
         let spec = self.spec;
-        let state = (spec.visible, spec.rect, spec.below);
+        let state = (spec.visible, spec.rect, spec.below, spec.dimmed);
         if self.shown == Some(state) {
             return Ok(());
         }
         self.shown = Some(state);
+        self.root
+            .SetOpacity(if spec.dimmed { DIMMED_OPACITY } else { 1.0 })?;
         let r = spec.rect;
         let after = spec.below.map_or(HWND_TOPMOST, |(first, second)| {
             HWND(lower_of(first, second) as _)
@@ -303,6 +310,7 @@ fn shape(spec: &StripSpec) -> StripSpec {
     StripSpec {
         visible: true,
         below: None,
+        dimmed: false,
         ..*spec
     }
 }
@@ -584,6 +592,52 @@ impl MenuBar {
                 ink,
             )?);
             items.push((parts, Action::Power));
+        }
+        // Peripheral batteries: the icon and its reading, under it on a side
+        // strip.
+        for device in look.accessories.into_iter().flatten().rev() {
+            let value = device
+                .percent
+                .map_or_else(|| "—".to_owned(), |percent| format!("{percent}%"));
+            let icon = match device.kind {
+                super::AccessoryKind::Mouse => glyph::MOUSE,
+                super::AccessoryKind::Headset => glyph::HEADSET,
+            };
+            let reading = if across {
+                gfx.text_brush_sized(&value, scale, 10.0, false, ink)?
+            } else {
+                gfx.text_brush(&value, scale, false, ink)?
+            };
+            items.push((
+                vec![symbol(&[(icon, 1.0)])?, reading],
+                Action::AccessoryIndicator,
+            ));
+        }
+        // The system monitor, before the tray icons, which give way to it:
+        // its two columns side by side across, its four lines in a stack on
+        // a side strip.
+        if let Some(lines) = &look.monitor {
+            let parts = if across {
+                vec![gfx.text_brush_sized(&lines.join("\n"), scale, MONITOR_FONT, false, ink)?]
+            } else {
+                vec![
+                    gfx.text_brush_sized(
+                        &format!("{}\n{}", lines[0], lines[1]),
+                        scale,
+                        MONITOR_FONT,
+                        false,
+                        ink,
+                    )?,
+                    gfx.text_brush_sized(
+                        &format!("{}\n{}", lines[2], lines[3]),
+                        scale,
+                        MONITOR_FONT,
+                        false,
+                        ink,
+                    )?,
+                ]
+            };
+            items.push((parts, Action::SystemMonitor));
         }
         if let Some(language) = &look.input {
             items.push((

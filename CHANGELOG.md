@@ -35,7 +35,13 @@ copia la sección de la versión que se publica a la release de GitHub.
   sits on a rounded capsule of its own, and the room between them shows
   and takes clicks for the desktop.
   Tray icons that do not all fit on one side of the Dock go on as many as
-  fit, then on the other side, instead of all disappearing.
+  fit, then on the other side, instead of all disappearing. The system
+  monitor and accessory batteries show on the strip too. The bar's island
+  (the music player, AI usage and their panels) stays at the top centre of
+  the main display, on no band, taking clicks only there; the menu bar's
+  hiding mode applies to it. "Dim inactive displays", "Show on all displays"
+  and turning the bar off on a display apply to the strips. Settings moves
+  the switch to the top of Menu bar and says what each row does with it.
 - With Docks on all displays, a Dock hidden for a full-screen app on one
   display no longer comes back when a window on another display is clicked.
   The same for intelligent hiding: while the user works on another display,
@@ -59,7 +65,9 @@ copia la sección de la versión que se publica a la release de GitHub.
 - *Mostrar siempre todos los iconos de la bandeja* (`trayShowAll`).
 - *Barra de menús junto al Dock* (`menuBarWithDock`): en cada pantalla con
   Dock, los elementos de la barra van en la línea del Dock, a ambos lados,
-  cada uno en su propia cápsula redondeada, sin franja detrás.
+  cada uno en su propia cápsula redondeada, sin franja detrás, con el
+  monitor del sistema y la batería de accesorios. La isla (reproductor y
+  uso de IA) queda arriba en el centro de la pantalla principal.
 - Con Docks en todas las pantallas, el Dock oculto por una app a pantalla
   completa ya no reaparece al hacer clic en una ventana de otra pantalla.
   Lo mismo con la ocultación inteligente, y el Dock se aparta de los

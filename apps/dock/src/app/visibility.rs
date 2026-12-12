@@ -178,7 +178,7 @@ fn off_screens<'a>(
 
 /// Whether the menu bar on `display` is dimmed: the bar of a display other
 /// than the one in use (`followed`), as on macOS.
-fn menu_bar_dimmed_on(followed: Option<RECT>, display: RECT) -> bool {
+pub(super) fn menu_bar_dimmed_on(followed: Option<RECT>, display: RECT) -> bool {
     followed.is_some_and(|followed| followed != display)
 }
 

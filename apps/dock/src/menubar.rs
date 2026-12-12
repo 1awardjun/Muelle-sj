@@ -745,6 +745,11 @@ pub struct MenuBar {
     /// Muelle-sj: the user turned the bar off on this display. The primary
     /// bar keeps running hidden, for the copies on the other displays.
     switched_off: bool,
+    /// Muelle-sj: "Menu bar with the dock" took everything else to the
+    /// strips beside the docks. The bar keeps only its island (the music
+    /// player, AI usage) at the top of the screen, on no band, takes clicks
+    /// only there and reserves nothing.
+    island_only: bool,
     /// Whether the bar hides now, until the pointer reaches the top edge:
     /// always with "Automatically hide", and with "Intelligent" while the
     /// window in front reaches under it (`covered`).

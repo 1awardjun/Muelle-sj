@@ -456,9 +456,18 @@ impl App {
         if let Err(error) = bar.set_displays(&self.gfx, &displays) {
             muelle_shell::log::line(&format!("barra superior en otras pantallas: {error:#}"));
         }
-        let primary_off = primary.is_some_and(|screen| off.contains(&screen));
+        // Muelle-sj: with "Menu bar with the dock", the primary display's
+        // bar stays for its island alone where the dock took the rest,
+        // unless the user turned the bar off there.
+        let user_off = super::visibility::menu_bar_off_screens(&self.config);
+        let island_only = self.config.menu_bar_with_dock
+            && primary.is_some_and(|screen| off.contains(&screen) && !user_off.contains(&screen));
+        let primary_off = !island_only && primary.is_some_and(|screen| off.contains(&screen));
         if let Err(error) = bar.set_switched_off(primary_off) {
             muelle_shell::log::line(&format!("barra superior apagada aquí: {error:#}"));
+        }
+        if let Err(error) = bar.set_island_only(&self.gfx, island_only) {
+            muelle_shell::log::line(&format!("isla de la barra superior: {error:#}"));
         }
     }
 
