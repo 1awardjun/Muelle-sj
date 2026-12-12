@@ -29,14 +29,14 @@ use windows::{
         UI::{
             Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow},
             WindowsAndMessaging::{
-                EnumWindows, FindWindowExW, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetClassNameW,
-                GetClientRect, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowPlacement,
-                GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
-                IsIconic, IsWindow, IsWindowVisible, IsZoomed, PostMessageW, SM_CXPADDEDBORDER,
-                SM_CXSIZEFRAME, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
-                SWP_NOSIZE, SetWindowPos, WINDOWPLACEMENT, WM_CLOSE, WPF_RESTORETOMAXIMIZED,
-                WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZE,
-                WS_THICKFRAME,
+                EnumWindows, FindWindowExW, GW_HWNDNEXT, GW_OWNER, GWL_EXSTYLE, GWL_STYLE,
+                GetClassNameW, GetClientRect, GetForegroundWindow, GetTopWindow, GetWindow,
+                GetWindowLongW, GetWindowPlacement, GetWindowRect, GetWindowTextLengthW,
+                GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
+                IsZoomed, PostMessageW, SM_CXPADDEDBORDER, SM_CXSIZEFRAME, SWP_ASYNCWINDOWPOS,
+                SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowPos,
+                WINDOWPLACEMENT, WM_CLOSE, WPF_RESTORETOMAXIMIZED, WS_EX_APPWINDOW,
+                WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZE, WS_THICKFRAME,
             },
         },
     },
@@ -559,6 +559,71 @@ pub fn foreground_is_fullscreen(screen: RECT) -> bool {
         }
         fullscreen_owner_chain(hwnd, screen)
     }
+}
+
+/// Muelle-sj: whether an app is full screen on `screen`, in front or not.
+/// With several displays, a video full screen on one stays full screen when
+/// the user clicks a window on another; only the window in front was
+/// checked, so that display's dock came back over the video.
+#[must_use]
+pub fn screen_is_fullscreen(screen: RECT) -> bool {
+    foreground_is_fullscreen(screen) || top_window_is_fullscreen(screen)
+}
+
+/// Whether the highest app window on `screen` fills it. Always-on-top
+/// windows smaller than the screen (a picture-in-picture player, a note)
+/// are looked past; any other window that only covers part of it means the
+/// user works there, so nothing is full screen.
+fn top_window_is_fullscreen(screen: RECT) -> bool {
+    const WS_EX_TRANSPARENT: u32 = 0x20;
+    // SAFETY: Read-only queries walking the z-order, bounded in case windows
+    // are reordered meanwhile.
+    unsafe {
+        let own = GetCurrentProcessId();
+        let mut next = GetTopWindow(None).ok();
+        for _ in 0..1024 {
+            let Some(hwnd) = next.filter(|hwnd| !hwnd.is_invalid()) else {
+                break;
+            };
+            next = GetWindow(hwnd, GW_HWNDNEXT).ok();
+            if !IsWindowVisible(hwnd).as_bool()
+                || IsIconic(hwnd).as_bool()
+                || is_cloaked(hwnd)
+                || is_desktop(hwnd)
+                || is_task_switcher(hwnd)
+            {
+                continue;
+            }
+            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+            // Overlays, tool palettes and click-through layers are no app.
+            if ex & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TRANSPARENT) != 0 {
+                continue;
+            }
+            let mut rect = RECT::default();
+            if GetWindowRect(hwnd, &mut rect).is_err() || !overlaps(rect, screen) {
+                continue;
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            if pid == own || process_image(pid).is_some_and(|image| is_shell_overlay_host(&image)) {
+                continue;
+            }
+            if fullscreen_owner_chain(hwnd, screen) {
+                return true;
+            }
+            if ex & WS_EX_TOPMOST.0 == 0 {
+                return false;
+            }
+        }
+    }
+    false
+}
+
+fn overlaps(window: RECT, screen: RECT) -> bool {
+    window.left < screen.right
+        && window.right > screen.left
+        && window.top < screen.bottom
+        && window.bottom > screen.top
 }
 
 /// Windows' own overlay hosts: input panels, Start, Search, the shell's
@@ -1442,6 +1507,26 @@ mod tests {
         right: 1920,
         bottom: 1080,
     };
+
+    #[test]
+    fn a_window_counts_on_a_display_only_where_it_reaches_into_it() {
+        assert!(overlaps(SCREEN, SCREEN));
+        // Touching the edge of the next display is not being on it.
+        let beside = RECT {
+            left: 1920,
+            top: 0,
+            right: 3840,
+            bottom: 1080,
+        };
+        assert!(!overlaps(beside, SCREEN));
+        assert!(overlaps(
+            RECT {
+                left: 1900,
+                ..beside
+            },
+            SCREEN
+        ));
+    }
 
     #[test]
     fn covers_should_accept_window_exactly_the_size_of_the_screen() {

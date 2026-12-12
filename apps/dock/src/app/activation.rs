@@ -282,7 +282,7 @@ impl App {
         if let Some(mirror) = self.dock_mirrors.iter().find(|m| m.screen == screen) {
             return mirror.fullscreen;
         }
-        tracker::foreground_is_fullscreen(screen)
+        tracker::screen_is_fullscreen(screen)
     }
 
     /// Screen rectangle, at rest and with the window's aspect ratio, where a

@@ -495,7 +495,7 @@ impl App {
             Some("botón del ratón pulsado")
         } else if monitor_at(point).is_none_or(|monitor| monitor.screen != screen) {
             Some("el puntero ya no está en esa pantalla")
-        } else if tracker::foreground_is_fullscreen(screen) {
+        } else if tracker::screen_is_fullscreen(screen) {
             Some("pantalla completa")
         } else {
             None
@@ -731,13 +731,14 @@ impl App {
         let Some(monitor) = primary_monitor() else {
             return Ok(());
         };
-        let bar_fullscreen = tracker::foreground_is_fullscreen(monitor.screen);
-        let mut mirror_fullscreen = self.update_dock_mirrors_fullscreen()?;
+        let bar_fullscreen = tracker::screen_is_fullscreen(monitor.screen);
+        let dock_mirror_fullscreen = self.update_dock_mirrors_fullscreen()?;
+        let mut mirror_fullscreen = dock_mirror_fullscreen;
         let fullscreen = self.dock_monitor().map_or(bar_fullscreen, |dock| {
             if dock.screen == monitor.screen {
                 bar_fullscreen
             } else {
-                tracker::foreground_is_fullscreen(dock.screen)
+                tracker::screen_is_fullscreen(dock.screen)
             }
         });
         if let Some(bar) = &mut self.menubar {
@@ -773,7 +774,7 @@ impl App {
             .then(|| tracker::visible_rect(front))
             .flatten();
             for (display, mirror) in bar.mirrors_mut() {
-                let full = tracker::foreground_is_fullscreen(display);
+                let full = tracker::screen_is_fullscreen(display);
                 mirror_fullscreen |= full;
                 let result = mirror
                     .set_dimmed(menu_bar_dimmed_on(followed, display))
@@ -794,7 +795,12 @@ impl App {
         // closes or switches desktops. Poll only while our UI is hidden.
         // SAFETY: `self.input` is a live window on this UI thread.
         unsafe {
-            if fullscreen || ((bar_fullscreen || mirror_fullscreen) && self.menubar.is_some()) {
+            // Muelle-sj: also while only another display's dock is hidden,
+            // with or without the menu bar.
+            if fullscreen
+                || dock_mirror_fullscreen
+                || ((bar_fullscreen || mirror_fullscreen) && self.menubar.is_some())
+            {
                 SetTimer(
                     Some(self.input),
                     FULLSCREEN_TIMER,

@@ -20,6 +20,9 @@ use windows::{
     UI::Composition::{ContainerVisual, Desktop::DesktopWindowTarget, SpriteVisual},
     Win32::{
         Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
+        Graphics::Gdi::{
+            CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, RGN_OR, SetWindowRgn,
+        },
         System::{LibraryLoader::GetModuleHandleW, WinRT::Composition::ICompositorDesktopInterop},
         UI::WindowsAndMessaging::{
             CreateWindowExW, DefWindowProcW, DestroyWindow, GW_HWNDNEXT, GetWindow, HWND_TOPMOST,
@@ -34,22 +37,23 @@ use windows::{
 use windows_numerics::{Vector2, Vector3};
 
 use crate::{
-    appearance,
     gfx::{Gfx, Ink, LabelBrush},
     menu::Placement,
-    scene::Theme,
 };
 
 use super::{
-    Action, CIRCLE_GAP, HIT_SLOP, ITEM_GAP, Look, MenuBar, SIDE_MARGIN, glyph, icon_side,
+    Action, HIT_SLOP, Look, MenuBar, SIDE_MARGIN, glyph, icon_side,
+    paint::{add_rounded_box, rgba},
     render::NAME_LIFT,
 };
 
 /// Room kept free on each side of the dock, in logical pixels: the dock's
 /// own hover area reaches a little past it.
 const DOCK_CLEARANCE: f32 = 20.0;
-/// Between stacked items of a side strip, in logical pixels.
-const STACK_GAP: f32 = 12.0;
+/// How thick each item's capsule is, and the room between capsules, in
+/// logical pixels.
+const CAPSULE: f32 = 34.0;
+const CAPSULE_GAP: f32 = 8.0;
 
 /// Where a strip goes, worked out by the dock for each display that has one.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -105,6 +109,8 @@ pub(super) struct Strip {
     zones: Vec<([f32; 4], Action)>,
     /// Where it was last put, to move it only when that changes.
     shown: Option<Placed>,
+    /// The capsules drawn, in window pixels: left, top, right, bottom.
+    capsules: Vec<[f32; 4]>,
 }
 
 /// Whether a strip shows, where, and under which dock windows.
@@ -190,7 +196,34 @@ impl Strip {
             drawn: None,
             zones: Vec::new(),
             shown: None,
+            capsules: Vec::new(),
         })
+    }
+
+    /// Limits the window to its capsules: the strip between them shows and
+    /// takes clicks for what is behind it (the desktop, a window).
+    fn clip_to_capsules(&self) {
+        // SAFETY: Regions made here; the one given to the window becomes
+        // the system's, the others are deleted.
+        unsafe {
+            let region = CreateRectRgn(0, 0, 0, 0);
+            for &[left, top, right, bottom] in &self.capsules {
+                let round = (bottom - top).min(right - left) as i32 + 1;
+                let part = CreateRoundRectRgn(
+                    left as i32,
+                    top as i32,
+                    right.ceil() as i32 + 1,
+                    bottom.ceil() as i32 + 1,
+                    round,
+                    round,
+                );
+                CombineRgn(Some(region), Some(region), Some(part), RGN_OR);
+                let _ = DeleteObject(part.into());
+            }
+            if SetWindowRgn(self.hwnd, Some(region), true) == 0 {
+                let _ = DeleteObject(region.into());
+            }
+        }
     }
 
     /// Puts the window where the spec says, under the dock, shown or not.
@@ -400,18 +433,31 @@ impl MenuBar {
         let root = c.CreateContainerVisual()?;
         root.SetSize(Vector2::new(width, height))?;
         let layers = root.Children()?;
-        let fills = Theme::for_bar(appearance::Look {
-            material: look.material,
-            light: look.light,
-            glass: look.glass,
-        })
-        .fills(gfx)?;
-        for brush in &fills {
-            let fill = c.CreateSpriteVisual()?;
-            fill.SetSize(Vector2::new(width, height))?;
-            fill.SetBrush(brush)?;
-            layers.InsertAtTop(&fill)?;
-        }
+        // No band behind the items: each sits on a rounded capsule of its
+        // own, and the rest of the strip is see-through (and click-through,
+        // see `clip_to_capsules`).
+        let thick = px(CAPSULE);
+        let middle = (if across { width } else { height }) / 2.0;
+        let (fill, border) = if look.light {
+            (rgba(246, 246, 248, 225), rgba(0, 0, 0, 22))
+        } else {
+            (rgba(32, 32, 36, 220), rgba(255, 255, 255, 26))
+        };
+        let capsules = std::cell::RefCell::new(Vec::new());
+        // A capsule from `start`, `size` long along the strip and `wide`
+        // across it.
+        let capsule = |start: f32, size: f32, wide: f32| -> Result<()> {
+            let (x, y, w, h) = if across {
+                (middle - wide / 2.0, start, wide, size)
+            } else {
+                (start, middle - wide / 2.0, size, wide)
+            };
+            let (x, y) = (x.round(), y.round());
+            let round = w.min(h) / 2.0;
+            add_rounded_box(c, &layers, x, y, w, h, round, fill, Some(border))?;
+            capsules.borrow_mut().push([x, y, x + w, y + h]);
+            Ok(())
+        };
         let mut zones = Vec::new();
         let slop = px(HIT_SLOP);
         // An item at `(left, top)`, shrunk to `fit` across if wider.
@@ -438,25 +484,30 @@ impl MenuBar {
                 look.widgets.icon
             };
             let side = px(icon_side(shown));
-            let icon = self.menu_icon(gfx, look, shown, side, false, false)?;
+            // In a circle of its own at the start.
+            capsule(start_end, thick, thick)?;
+            let along = start_end + (thick - side) / 2.0;
+            let off = (middle - side / 2.0).round();
             let (left, top) = if across {
-                (((width - side) / 2.0).round(), start_end)
+                (off, along.round())
             } else {
-                (start_end, ((height - side) / 2.0).round())
+                (along.round(), off)
             };
+            let icon = self.menu_icon(gfx, look, shown, side, false, false)?;
             icon.SetOffset(Vector3::new(left, top, 0.0))?;
             layers.InsertAtTop(&icon)?;
             if look.widgets.circle_menu {
+                // From the screen's corner, as on the bar.
                 zones.push((
                     if across {
-                        [0.0, 0.0, width, top + side + slop]
+                        [0.0, 0.0, width, start_end + thick + slop]
                     } else {
-                        [0.0, 0.0, left + side + slop, height]
+                        [0.0, 0.0, start_end + thick + slop, height]
                     },
                     Action::SystemMenu,
                 ));
             }
-            start_end += side;
+            start_end += thick;
         }
         // The status items, from the far end inward, as the bar has them.
         let status = look.status;
@@ -562,10 +613,25 @@ impl MenuBar {
             items.push((vec![symbol(&[(glyph::WIDGETS, 1.0)])?], Action::Widgets));
         }
 
-        // Lays items one after another toward the start of the strip, from
-        // `from` down to `to` (along it): across the strip each is centred.
-        // Returns how many fit and where the next would end.
-        let room = width - px(8.0);
+        // Tray icons and the hidden-icons arrow share one capsule; every
+        // other item has its own.
+        let mut groups: Vec<Vec<(Vec<LabelBrush>, Action)>> = Vec::new();
+        let tray = |action: Action| matches!(action, Action::TrayIcon(_) | Action::HiddenIcons);
+        for item in items {
+            match groups.last_mut() {
+                Some(group) if tray(item.1) && group.first().is_some_and(|(_, a)| tray(*a)) => {
+                    group.push(item);
+                }
+                _ => groups.push(vec![item]),
+            }
+        }
+
+        // Each capsule, toward the start of the strip from `from` down to
+        // `to` (along it), centred across it. Returns how many fit and where
+        // the next would end.
+        // A side strip's capsule widens for a wide item (the input
+        // language), up to the strip; only past that is the item shrunk.
+        let room = (if across { width } else { height }) - px(4.0) - px(12.0);
         let shrink = |part: &LabelBrush| {
             if across {
                 (room / part.width).min(1.0)
@@ -573,81 +639,112 @@ impl MenuBar {
                 1.0
             }
         };
-        let gap = px(if across { STACK_GAP } else { ITEM_GAP });
-        let mut lay =
-            |group: &[(Vec<LabelBrush>, Action)], from: f32, to: f32| -> Result<(usize, f32)> {
-                let mut at = from;
-                for (count, (parts, action)) in group.iter().enumerate() {
-                    let size: f32 = if across {
-                        parts.iter().map(|part| part.height * shrink(part)).sum()
-                    } else {
-                        parts.iter().map(|part| part.width).sum::<f32>()
-                            + px(6.0) * parts.len().saturating_sub(1) as f32
-                    };
-                    let start = at - size;
-                    if start < to {
-                        return Ok((count, at));
-                    }
-                    let mut next = start;
+        let item_size = |parts: &[LabelBrush]| -> f32 {
+            if across {
+                parts.iter().map(|part| part.height * shrink(part)).sum()
+            } else {
+                parts.iter().map(|part| part.width).sum::<f32>()
+                    + px(6.0) * parts.len().saturating_sub(1) as f32
+            }
+        };
+        let inner = px(10.0);
+        let pad = px(9.0);
+        let gap = px(CAPSULE_GAP);
+        let mut lay = |groups: &[Vec<(Vec<LabelBrush>, Action)>],
+                       from: f32,
+                       to: f32|
+         -> Result<(usize, f32)> {
+            let mut at = from;
+            for (count, group) in groups.iter().enumerate() {
+                let content: f32 = group.iter().map(|(parts, _)| item_size(parts)).sum::<f32>()
+                    + inner * group.len().saturating_sub(1) as f32;
+                // A lone icon sits in a circle.
+                let size = (content + pad * 2.0).max(thick);
+                let start = at - size;
+                if start < to {
+                    return Ok((count, at));
+                }
+                let widest = group
+                    .iter()
+                    .flat_map(|(parts, _)| parts.iter())
+                    .map(|part| {
+                        if across {
+                            part.width * shrink(part)
+                        } else {
+                            part.height
+                        }
+                    })
+                    .fold(0.0, f32::max);
+                capsule(start, size, (widest + px(12.0)).max(thick))?;
+                let mut next = start + (size - content) / 2.0;
+                for (index, (parts, action)) in group.iter().enumerate() {
+                    let begin = next;
                     for part in parts {
                         let k = shrink(part);
                         if across {
-                            put(
-                                part,
-                                ((width - part.width * k) / 2.0).round(),
-                                next,
-                                Some(room),
-                            )?;
+                            put(part, middle - part.width * k / 2.0, next, Some(room))?;
                             next += part.height * k;
                         } else {
-                            put(part, next, ((height - part.height) / 2.0).round(), None)?;
+                            put(part, next, middle - part.height / 2.0, None)?;
                             next += part.width + px(6.0);
                         }
                     }
+                    if !across {
+                        next -= px(6.0);
+                    }
+                    // Up to halfway to its neighbours, or the capsule's ends.
+                    let low = if index == 0 {
+                        start
+                    } else {
+                        begin - inner / 2.0
+                    };
+                    let high = if index + 1 == group.len() {
+                        start + size
+                    } else {
+                        next + inner / 2.0
+                    };
                     if *action != Action::AccessoryIndicator {
                         zones.push((
                             if across {
-                                [0.0, start - slop / 2.0, width, at + slop / 2.0]
+                                [0.0, low, width, high]
                             } else {
-                                [start - slop, 0.0, at + slop, height]
+                                [low, 0.0, high, height]
                             },
                             *action,
                         ));
                     }
-                    at = start - gap;
+                    next += inner;
                 }
-                Ok((group.len(), at))
-            };
+                at = start - gap;
+            }
+            Ok((groups.len(), at))
+        };
         let length = if across { height } else { width };
         // From the far end in to the dock, as on the bar; what does not fit
         // goes on the other side of the dock, from it outward.
-        let (fitted, _) = lay(&items, length - px(SIDE_MARGIN), dock_end)?;
-        let mut name_end = dock_start - gap;
-        if fitted < items.len() {
-            let floor = start_end + gap;
-            let (_, stop) = lay(&items[fitted..], dock_start, floor)?;
-            name_end = stop;
+        let (fitted, _) = lay(&groups, length - px(SIDE_MARGIN), dock_end)?;
+        let mut name_end = dock_start;
+        if fitted < groups.len() {
+            let (_, stop) = lay(&groups[fitted..], dock_start, start_end + gap)?;
+            name_end = stop + gap;
         }
 
-        // The app's name, across only, in what is left before the dock.
+        // The app's name, across only, in a capsule of its own in what is
+        // left before the dock.
         if !across && !look.app_name.is_empty() {
-            let left = start_end
-                + if look.widgets.circle {
-                    px(CIRCLE_GAP)
-                } else {
-                    0.0
-                };
-            let room = (name_end - left).min(px(220.0));
+            let left = start_end + gap;
+            let room = (name_end - gap - left - pad * 2.0).min(px(220.0));
             if room > px(24.0) {
                 let name = gfx.text_brush_fitted(&look.app_name, scale, 13.0, true, ink, room)?;
+                capsule(left, name.width + pad * 2.0, thick)?;
                 let visual = put(
                     &name,
-                    left,
-                    ((height - name.height) / 2.0 - px(NAME_LIFT)).round(),
+                    left + pad,
+                    (middle - name.height / 2.0 - px(NAME_LIFT)).round(),
                     None,
                 )?;
                 if look.dim_app {
-                    visual.SetOpacity(0.45)?;
+                    visual.SetOpacity(0.55)?;
                 }
             }
         }
@@ -657,6 +754,8 @@ impl MenuBar {
         surface.InsertAtTop(&root)?;
         strip.root.SetSize(Vector2::new(width, height))?;
         strip.zones = zones;
+        strip.capsules = capsules.take();
+        strip.clip_to_capsules();
         Ok(())
     }
 

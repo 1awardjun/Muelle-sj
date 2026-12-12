@@ -31,7 +31,11 @@ copia la sección de la versión que se publica a la release de GitHub.
   Dock's line, with the Dock in its middle: the circle and the app's name
   before it, the status items, tray icons and clock after it. On a side Dock
   the items stack in a column with a short clock. Menus from the strip open
-  toward the middle of the screen.
+  toward the middle of the screen. There is no band behind the items: each
+  sits on a rounded capsule of its own, and the room between them shows
+  and takes clicks for the desktop.
+- With Docks on all displays, a Dock hidden for a full-screen app on one
+  display no longer comes back when a window on another display is clicked.
 - The README is in Korean; the English one is `README.en.md`.
 - Update checks and automatic installs are off in this fork, since they
   would install the original Muelle.
@@ -47,7 +51,10 @@ copia la sección de la versión que se publica a la release de GitHub.
   pantalla (`menuBarOffDisplays`).
 - *Mostrar siempre todos los iconos de la bandeja* (`trayShowAll`).
 - *Barra de menús junto al Dock* (`menuBarWithDock`): en cada pantalla con
-  Dock, los elementos de la barra van en la línea del Dock, a ambos lados.
+  Dock, los elementos de la barra van en la línea del Dock, a ambos lados,
+  cada uno en su propia cápsula redondeada, sin franja detrás.
+- Con Docks en todas las pantallas, el Dock oculto por una app a pantalla
+  completa ya no reaparece al hacer clic en una ventana de otra pantalla.
 - La búsqueda e instalación de actualizaciones están desactivadas en este fork,
   porque instalarían el Muelle original.
 
