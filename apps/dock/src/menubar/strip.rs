@@ -594,7 +594,8 @@ impl MenuBar {
             items.push((parts, Action::Power));
         }
         // Peripheral batteries: the icon and its reading, under it on a side
-        // strip.
+        // strip. Laid after the tray (below).
+        let mut extras: Vec<(Vec<LabelBrush>, Action)> = Vec::new();
         for device in look.accessories.into_iter().flatten().rev() {
             let value = device
                 .percent
@@ -608,14 +609,13 @@ impl MenuBar {
             } else {
                 gfx.text_brush(&value, scale, false, ink)?
             };
-            items.push((
+            extras.push((
                 vec![symbol(&[(icon, 1.0)])?, reading],
                 Action::AccessoryIndicator,
             ));
         }
-        // The system monitor, before the tray icons, which give way to it:
-        // its two columns side by side across, its four lines in a stack on
-        // a side strip.
+        // The system monitor: its two columns side by side across, its four
+        // lines in a stack on a side strip.
         if let Some(lines) = &look.monitor {
             let parts = if across {
                 vec![gfx.text_brush_sized(&lines.join("\n"), scale, MONITOR_FONT, false, ink)?]
@@ -637,7 +637,7 @@ impl MenuBar {
                     )?,
                 ]
             };
-            items.push((parts, Action::SystemMonitor));
+            extras.push((parts, Action::SystemMonitor));
         }
         if let Some(language) = &look.input {
             items.push((
@@ -645,6 +645,12 @@ impl MenuBar {
                 Action::InputLanguage,
             ));
         }
+        // The tray: the hidden-icons arrow first, so that where there is no
+        // room for every icon the arrow is still there to reach them.
+        items.push((
+            vec![symbol(&[(glyph::HIDDEN_ICONS, 1.0)])?],
+            Action::HiddenIcons,
+        ));
         for icon in look.tray.icons().iter().rev() {
             let side = px(16.0);
             items.push((
@@ -656,10 +662,9 @@ impl MenuBar {
                 Action::TrayIcon(icon.id),
             ));
         }
-        items.push((
-            vec![symbol(&[(glyph::HIDDEN_ICONS, 1.0)])?],
-            Action::HiddenIcons,
-        ));
+        // Peripheral batteries and the system monitor give way to the tray
+        // where a side strip is short.
+        items.extend(extras);
         if status.buttons.task_view {
             items.push((vec![symbol(&[(glyph::TASK_VIEW, 1.0)])?], Action::TaskView));
         }
